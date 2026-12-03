@@ -59,6 +59,8 @@ svg { display: block; width: 20px; height: 20px; flex: none; }
 .workspace { min-width: 0; }
 .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; height: 64px; padding: 0 clamp(20px, 3.2vw, 48px); border-bottom: 1px solid var(--border); background: #fbfbf9; font-size: 13px; }
 .breadcrumb, .top-meta { display: flex; align-items: center; gap: 11px; color: var(--muted); }
+.breadcrumb a { display: inline-flex; align-items: center; gap: 7px; color: var(--purple-dark); font-weight: 650; text-decoration: none; }
+.breadcrumb a:hover { text-decoration: underline; }
 .breadcrumb svg { width: 17px; height: 17px; }
 .breadcrumb strong { color: var(--ink); font-weight: 650; }
 .slash { color: #9899a3; }
@@ -194,6 +196,20 @@ dialog .field { margin-bottom: 10px; }
 .toast:empty { visibility: hidden; }
 .noscript { margin: 20px; }
 
+.home { max-width: 1030px; padding-top: clamp(32px, 7vw, 94px); }
+.home-intro { margin-bottom: 27px; }
+.home-intro .brand-mark { width: 46px; height: 46px; margin-bottom: 15px; }
+.home-intro h1 { font-size: clamp(36px, 5.5vw, 56px); font-weight: 750; line-height: 1.08; letter-spacing: -.055em; }
+.home-intro p { margin-top: 8px; color: var(--muted); }
+.home-tools { display: grid; gap: 14px; }
+.home-tool { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 15px; min-height: 127px; padding: 21px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper); color: var(--ink); text-decoration: none; box-shadow: 0 1px 2px #27222706; }
+.home-tool:hover { border-color: #baafd8; background: #fcfaff; }
+.home-tool:hover .button { background: var(--purple-dark); }
+.home-tool .card-icon { width: 47px; height: 47px; }
+.home-tool .card-icon svg { width: 24px; height: 24px; }
+.home-tool h2 { font-size: 21px; line-height: 1.2; letter-spacing: -.03em; }
+.home-tool p { max-width: 57ch; margin-top: 5px; color: var(--muted); font-size: 14px; }
+
 @media (max-width: 1040px) {
   .layout { grid-template-columns: 186px minmax(0, 1fr); }
   .sidebar { padding-inline: 12px; }
@@ -210,13 +226,15 @@ dialog .field { margin-bottom: 10px; }
   .sidebar nav { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 4px; margin: 0; }
   .sidebar nav a { flex: 1; justify-content: center; gap: 6px; min-height: 40px; padding: 4px; font-size: 13px; }
   .sidebar-end { margin: 0; padding: 0; }
-  .device-block, .breadcrumb { display: none; }
+  .device-block, .breadcrumb .slash, .breadcrumb strong { display: none; }
   .demo-button { margin: 0; }
-  .topbar { height: 36px; justify-content: flex-end; padding: 0 16px; font-size: 11px; }
+  .topbar { height: 36px; padding: 0 16px; font-size: 11px; }
   main { padding: 19px 16px 32px; }
 }
 
 @media (max-width: 620px) {
+  .home-tool { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 16px; }
+  .home-tool .button { grid-column: 2; justify-self: start; }
   .page-head { align-items: flex-start; gap: 9px; }
   .page-head p { font-size: 13px; }
   .page-head .button { min-height: 37px; padding: 7px; font-size: 12px; }
