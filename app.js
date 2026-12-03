@@ -146,10 +146,10 @@
     return `<button type="button" class="button ${className}" id="${id}" data-action="${action}" data-value="${value}"${extra}>${icon(symbol)}${label}</button>`
   }
 
-  function choice(item, active, numbering) {
-    return `<button type="button" class="choice" id="choice-${item.id}" data-action="tag" data-value="${item.id}" aria-pressed="${active}">
-      ${numbering ? `<span class="moment-number" aria-hidden="true">${item.id}</span>` : ''}
-      <span>${item.label}</span><span class="choice-indicator" aria-hidden="true">${active ? icon('check') : ''}</span>
+  function choice(item, active, { number = '', action = 'tag', value = item.id } = {}) {
+    return `<button type="button" class="choice" id="choice-${item.id}" data-action="${action}" data-value="${escape(value)}" aria-pressed="${active}">
+      ${number ? `<span class="moment-number" aria-hidden="true">${number}</span>` : ''}
+      <span>${escape(item.label)}</span><span class="choice-indicator" aria-hidden="true">${active ? icon('check') : ''}</span>
     </button>`
   }
 
@@ -188,10 +188,13 @@
         </div>
         <div class="step-title"><h3 id="choice-heading">${hygiene ? 'Which moments applied?' : 'Which precautions were posted?'}</h3><span>Select all that apply</span></div>
         <div class="choice-list${hygiene ? '' : ' type-list'}" role="group" aria-labelledby="choice-heading">
-          ${(hygiene ? moments : precautions).map(item => choice(item, active.includes(item.id), hygiene)).join('')}
+          ${(hygiene ? moments : precautions).map(item => choice(item, active.includes(item.id), { number: hygiene ? item.id : '' })).join('')}
         </div>
-        ${hygiene ? '' : `<div class="step-title"><h3>What did you check?</h3></div>
-          ${selectField('check', 'Observed requirement', state().settings.checks, draft.check, 'Select a requirement')}`}
+        ${hygiene ? '' : `<div class="step-title"><h3 id="check-heading">What did you check?</h3><span>Choose one</span></div>
+          <div class="choice-list check-list" role="group" aria-labelledby="check-heading">
+            ${state().settings.checks.map((label, index) => choice({ id: `check-${index}`, label }, label === draft.check,
+              { action: 'check', value: label })).join('')}
+          </div>`}
         <div class="step-title"><h3 id="outcome-heading">What happened?</h3></div>
         <div class="outcomes" role="group" aria-labelledby="outcome-heading" aria-describedby="capture-note">
           ${resultButtons.map(([value, symbol, className]) => button('outcome', outcomes[value], symbol,
@@ -713,6 +716,12 @@
         mode = value
         render()
         break
+      case 'check':
+        if (state().settings.checks.includes(value)) {
+          draftFor().check = value
+          render()
+        }
+        break
       case 'tag': {
         const draft = draftFor()
         draft[mode] = draft[mode].includes(value) ? draft[mode].filter(id => id !== value) : [...draft[mode], value]
@@ -737,9 +746,6 @@
         areas.value = facilityTypes[value].areas.join('\n')
         areas.dataset.starter = value
       }
-    } else if (id === 'check') {
-      draftFor().check = value
-      render()
     } else if (page() === 'reports' && Object.hasOwn(filters, id)) {
       filters[id] = value
       if (id === 'facility') filters.area = ''

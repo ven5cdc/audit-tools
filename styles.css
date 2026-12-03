@@ -127,6 +127,9 @@ main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 4
 .choice-indicator svg { width: 12px; height: 12px; }
 .type-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .type-list .choice { min-height: 43px; }
+.check-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.check-list .choice { min-height: 44px; overflow-wrap: anywhere; }
+.check-list .choice-indicator { border-radius: 50%; }
 .outcomes { display: flex; flex-wrap: wrap; gap: 7px; }
 .outcomes .button { flex: 1 1 auto; min-height: 41px; }
 .button.missed:enabled { color: #8f353d; border-color: #e9bdc1; background: #fff6f6; }
