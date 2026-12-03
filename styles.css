@@ -82,11 +82,14 @@ main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 4
 .round-icon, .card-icon { display: grid; flex: none; place-items: center; width: 39px; height: 39px; border-radius: 11px; color: var(--purple-dark); background: var(--lavender); }
 .round-icon { width: 46px; height: 46px; background: #fff9; }
 .round-icon svg { width: 23px; height: 23px; }
-.round-field { width: min(100%, 294px); }
-.round-field label, .field label, .field > span:first-child { display: block; margin-bottom: 5px; color: #444452; font-size: 12px; font-weight: 700; }
-.round-field label { color: var(--purple-dark); }
-.round-field select { min-height: 38px; }
-.locked-area { min-height: 38px; padding: 7px 10px; border: 1px solid #d9cfee; border-radius: 8px; background: #fbf9ff; font-weight: 650; }
+.round-field { min-width: 0; }
+.field label, .field > span:first-child { display: block; margin-bottom: 5px; color: #444452; font-size: 12px; font-weight: 700; }
+.round-label { display: block; color: var(--purple-dark); font-size: 12px; font-weight: 750; }
+.round-facility, .round-area { display: block; overflow-wrap: anywhere; }
+.round-facility { margin-top: 2px; font-size: 14px; font-weight: 750; }
+.round-area { font-size: 13px; color: #55477a; }
+.location-button { min-height: 40px; margin-top: 5px; white-space: normal; text-align: left; }
+.location-button svg { display: none; }
 .round-count { flex: none; min-width: 101px; padding: 0 6px 1px 14px; border-left: 1px solid #d7c9ef; }
 .round-count strong { display: block; color: #3f2c79; font-size: 30px; letter-spacing: -.055em; line-height: 1.15; }
 .round-count span { color: #55477a; font-size: 12px; font-weight: 650; }
@@ -142,7 +145,7 @@ main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 4
 .person-number { display: grid; place-items: center; flex: none; min-width: 33px; height: 32px; padding: 0 4px; border-radius: 8px; background: #eee9fb; color: var(--purple-dark); font-size: 11px; font-weight: 800; }
 .person-tile[aria-pressed="true"] .person-number { background: var(--purple); color: #fff; }
 .person-tile strong, .activity-list strong { display: block; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
-.person-tile small, .activity-list small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.25; font-size: 11px; overflow-wrap: anywhere; }
+.activity-list small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.25; font-size: 11px; overflow-wrap: anywhere; }
 .remove-person { flex: none; padding: 4px; border: none; border-radius: 6px; background: none; color: var(--muted); }
 .remove-person:hover { background: #f0edf5; }
 .remove-person svg { width: 17px; height: 17px; }
@@ -155,7 +158,7 @@ main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 4
 .undo { padding: 3px 2px; font-size: 12px; }
 
 .filters, .settings-card { padding: 18px; }
-.filter-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+.filter-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
 .field { display: block; min-width: 0; }
 select, input, textarea { min-height: 42px; width: 100%; border: 1px solid #dcdce4; border-radius: 8px; padding: 7px 9px; background: #fff; color: var(--ink); font-size: 13px; }
 select:invalid { color: var(--muted); }
@@ -178,6 +181,10 @@ tbody th { text-align: left; }
 .report-legend, .help { color: var(--muted); font-size: 12px; }
 .report-legend { padding: 10px 18px 13px; border-top: 1px solid #eeedf0; }
 .settings-grid { display: grid; gap: 14px; }
+.facility-list { margin: 0; padding: 0; list-style: none; }
+.facility-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.facility-list li div { min-width: 0; overflow-wrap: anywhere; }
+.facility-list small { display: block; color: var(--muted); font-size: 12px; }
 .config-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .config-grid textarea { min-height: 126px; resize: vertical; }
 .settings-actions { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
@@ -244,6 +251,7 @@ dialog .field { margin-bottom: 10px; }
   .round-count { min-width: 66px; padding-left: 8px; }
   .round-count strong { font-size: 23px; }
   .round-count span { font-size: 10px; }
+  .location-button { min-height: 44px; }
   .audit-grid { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "roster" "capture" "activity"; gap: 10px; }
   .person-list { display: flex; flex-wrap: wrap; gap: 5px; }
   .person-list li { flex: 1 1 145px; min-width: 0; margin: 0; }

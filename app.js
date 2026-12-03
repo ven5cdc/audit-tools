@@ -1,7 +1,10 @@
 (() => {
   'use strict'
 
-  const { moments, precautions, outcomes, dimensions, metrics, localDate, key, round, setup, report, example } = RoundsModel
+  const {
+    moments, precautions, outcomes, dimensions, metrics, facilityTypes, localDate, key, round,
+    setup, restoreWorkspace, areaKey, areaLabel, report, example,
+  } = RoundsModel
   const storageKey = `rounds-audit.v1:${new URL('.', location.href).pathname}`
   const main = document.querySelector('main')
   const dialog = document.querySelector('dialog')
@@ -45,11 +48,7 @@
   function load(fallback = setup) {
     const saved = localStorage.getItem(storageKey)
     if (!saved) return fallback()
-    const data = JSON.parse(saved)
-    if (data.version !== 1 || !data.settings || !data.round || !Array.isArray(data.observations)) {
-      throw new Error('Unsupported storage format')
-    }
-    return data
+    return restoreWorkspace(JSON.parse(saved))
   }
 
   function openLive() {
@@ -73,7 +72,7 @@
   let busy = false
   let pendingDialog
   let dialogTrigger
-  const defaultFilters = () => ({ metric: 'hygiene', group: 'area', area: '', from: '', to: '' })
+  const defaultFilters = () => ({ metric: 'hygiene', group: 'area', facility: '', area: '', from: '', to: '' })
   let filters = defaultFilters()
 
   const page = () => Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : 'audit'
@@ -129,10 +128,13 @@
     return latest.round
   }
 
-  function selectField(id, label, entries, value, placeholder) {
+  function selectField(id, label, entries, value, placeholder, required = false) {
     const choices = placeholder ? [['', placeholder], ...entries] : entries
-    return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${id}">${options(choices, value)}</select></div>`
+    return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${id}"${required ? ' required' : ''}>${options(choices, value)}</select></div>`
   }
+
+  const facilityOptions = facilities => facilities.map(({ id, name }) => [id, name])
+  const facilityById = (settings, id) => settings.facilities.find(facility => facility.id === id)
 
   function pageHead(title, subtitle, action = '') {
     return `<div class="page-head"><div><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`
@@ -158,11 +160,11 @@
     const draft = draftFor(person)
     const hygiene = mode === 'hygiene'
     const active = draft[mode]
-    const ready = person && session.area && active.length && (hygiene || draft.check) && (!storageError || demo)
-    const note = !session.area ? 'Choose the facility area to start logging.'
-      : !person ? 'Add someone to the round to start logging.'
-        : !active.length ? (hygiene ? 'Choose the moment or moments you observed.' : 'Choose the posted precaution type or types.')
-          : !hygiene && !draft.check ? 'Choose the requirement you observed.' : 'Choosing an outcome logs this opportunity.'
+    const ready = person && active.length && (hygiene || draft.check) && (!storageError || demo)
+    const note = !person ? 'Add someone to the round to start logging.'
+      : !active.length ? (hygiene ? 'Choose the moment or moments you observed.' : 'Choose the posted precaution type or types.')
+        : !hygiene && !draft.check ? 'Choose the requirement you observed.'
+          : session.area ? 'Choosing an outcome logs this opportunity.' : 'Tap an outcome to choose the ward and save.'
     const resultButtons = hygiene
       ? [['rub', 'droplet', 'primary'], ['wash', 'wash', ''], ['missed', 'cross', 'missed']]
       : [['met', 'check', 'primary'], ['missed', 'cross', 'missed'], ['unclear', 'help', '']]
@@ -203,12 +205,12 @@
         </div>
         ${session.people.length ? `<ul class="person-list">
           ${session.people.map(entry => `<li>
-            <button type="button" class="person-tile" id="person-${entry.number}" data-action="person" data-value="${entry.id}" aria-pressed="${entry.id === person?.id}" aria-label="Person ${entry.number}, ${escape(entry.role)}, ${escape(entry.service)}">
-              <span class="person-number">P${entry.number}</span><span><strong>${escape(entry.role)}</strong><small>${escape(entry.service)}</small></span>
+            <button type="button" class="person-tile" id="person-${entry.number}" data-action="person" data-value="${entry.id}" aria-pressed="${entry.id === person?.id}" aria-label="Person ${entry.number}, ${escape(entry.role)}">
+              <span class="person-number">P${entry.number}</span><strong>${escape(entry.role)}</strong>
             </button>
             ${observed.has(entry.id) ? '' : `<button type="button" class="remove-person" id="remove-${entry.number}" data-action="remove-person" data-value="${entry.id}" aria-label="Remove person ${entry.number}"${disabled(storageError && !demo)}>${icon('cross')}</button>`}
           </li>`).join('')}
-        </ul>` : '<div class="empty"><strong>Who are you observing?</strong>Add each person once using their role and service line. No names are collected.</div>'}
+        </ul>` : '<div class="empty"><strong>Who are you observing?</strong>Add each person once by role. No names are collected.</div>'}
       </section>`
   }
 
@@ -233,6 +235,7 @@
     const { round: session, settings, observations } = state()
     const entries = observations.filter(entry => entry.roundId === session.id)
     const person = currentPerson()
+    const facility = facilityById(settings, session.facilityId)
     return `
       ${pageHead('Live audit', 'Record hand hygiene and transmission-based precautions as you observe.',
         button('new-round', 'New round', 'plus', { extra: disabled((storageError && !demo) || (!session.area && !session.people.length)) }))}
@@ -240,9 +243,11 @@
         <div class="round-context">
           <span class="round-icon">${icon('building')}</span>
           <div class="round-field">
-            ${entries.length ? `<div class="field"><span>Facility area</span><div class="locked-area">${escape(session.area)}</div></div>`
-              : `<label for="round-area">Facility area</label><select id="round-area"${disabled(storageError && !demo)}>
-                ${options([['', 'Select the care area'], ...settings.areas], session.area)}</select>`}
+            <span class="round-label">Audit location</span>
+            <span class="round-facility">${escape(facility.name)}</span>
+            ${entries.length ? `<div class="round-area">${escape(session.area)}</div>`
+              : button('location', session.area ? escape(session.area) + ' · Change' : 'Choose ward or area', 'building',
+                { className: 'location-button', extra: disabled(storageError && !demo) })}
           </div>
         </div>
         <div class="round-count"><strong>${entries.length}</strong><span>Logged this round</span></div>
@@ -255,26 +260,41 @@
   }
 
   function reportRows() {
-    return report(state().observations, filters, state().settings.minimum)
+    return report(state().observations, filters, state().settings)
+  }
+
+  function reportAreas() {
+    const { settings, observations } = state()
+    const areas = new Map()
+    for (const facility of settings.facilities) {
+      if (filters.facility && facility.id !== filters.facility) continue
+      const names = new Set(facility.areas)
+      for (const entry of observations) if (entry.facilityId === facility.id) names.add(entry.area)
+      for (const name of names) {
+        const showFacility = !filters.facility && settings.facilities.length > 1
+        areas.set(areaKey(facility.id, name), areaLabel(name, showFacility ? facility.name : ''))
+      }
+    }
+    return [...areas].sort((a, b) => a[1].localeCompare(b[1]))
   }
 
   function reports() {
-    const { minimum, areas } = state().settings
+    const { minimum, facilities } = state().settings
     const invalid = filters.from && filters.to && filters.from > filters.to
     const rows = invalid ? [] : reportRows()
     const hidden = rows.some(row => row.hidden)
-    const availableGroups = ['area', 'service', 'role', ...(filters.metric === 'hygiene' ? ['moment'] : ['precaution', 'check'])]
-    const allAreas = [...new Set([...areas, ...state().observations.map(entry => entry.area)])].sort((a, b) => a.localeCompare(b))
+    const availableGroups = ['area', 'facility', 'role', ...(filters.metric === 'hygiene' ? ['moment'] : ['precaution', 'check'])]
     const rate = new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
     return `
-      ${pageHead('Reports', 'Compare audit results across facility areas and service lines.',
+      ${pageHead('Reports', 'Compare audit results across facilities, wards, and areas.',
         button('export', 'Export Excel', 'download', { className: 'primary', extra: disabled(!rows.length) }))}
       <section class="card filters" aria-label="Report filters">
         ${cardTitle('filter', 'Build a table')}
         <div class="filter-grid">
           ${selectField('metric', 'Measure', Object.entries(metrics), filters.metric)}
           ${selectField('group', 'Group by', availableGroups.map(value => [value, dimensions[value]]), filters.group)}
-          ${selectField('area', 'Filter by area', allAreas, filters.area, 'All areas')}
+          ${selectField('facility', 'Facility', facilityOptions(facilities), filters.facility, 'All facilities')}
+          ${selectField('area', 'Ward or area', reportAreas(), filters.area, 'All wards and areas')}
           <label class="field"><span>From</span><input type="date" id="from" value="${escape(filters.from)}"></label>
           <label class="field"><span>Through</span><input type="date" id="to" value="${escape(filters.to)}"></label>
         </div>
@@ -308,11 +328,27 @@
 
   function settingsPage() {
     const { settings } = state()
-    const lists = { areas: 'Facility areas', roles: 'Staff roles', services: 'Service lines', checks: 'Precaution checks' }
+    const lists = { roles: 'Staff roles', checks: 'Precaution checks' }
     const saveDisabled = disabled(storageError && !demo)
     return `
-      ${pageHead('Settings', 'Set up the observation lists and reporting minimum for this browser.')}
+      ${pageHead('Settings', 'Set up facilities, staff roles, and the reporting minimum for this browser.')}
       <div class="settings-grid">
+        <section class="card settings-card" aria-label="Facilities and locations">
+          <div class="panel-header">
+            ${cardTitle('building', 'Facilities and locations', 'Each facility keeps its own list of wards or areas.')}
+            ${button('add-facility', 'Add facility', 'plus', { className: 'primary', extra: saveDisabled })}
+          </div>
+          <ul class="facility-list">
+            ${settings.facilities.map(facility => `<li>
+              <div><strong>${escape(facility.name)}</strong>
+                <small>${facilityTypes[facility.type].label} · ${facility.areas.length} ${facility.areas.length === 1 ? 'location' : 'locations'}</small></div>
+              ${button('edit-facility', 'Edit', 'settings', {
+                id: `edit-facility-${facility.id}`, value: facility.id,
+                extra: ` aria-label="Edit ${escape(facility.name)}"${saveDisabled}`,
+              })}
+            </li>`).join('')}
+          </ul>
+        </section>
         <form class="card settings-card" id="options-form">
           ${cardTitle('settings', 'Observation lists', 'Enter one group label on each line. Use group names only.')}
           <div class="config-grid">
@@ -371,19 +407,97 @@
     dialog.showModal()
   }
 
+  const cleanLabels = text => [...new Set(text.split(/\r?\n/).map(line => line.trim()).filter(Boolean))]
+  const validLabels = labels => labels.length && labels.every(label => label.length <= 80)
+
+  function editFacility(facility) {
+    const type = facility?.type ?? 'other'
+    const areas = facility?.areas ?? facilityTypes[type].areas
+    openDialog(facility ? 'Edit facility' : 'Add facility', 'Use the facility’s own ward, wing, unit, or care area names.',
+      `<div class="field"><label for="facility-name">Facility name</label>
+        <input id="facility-name" name="facility-name" required maxlength="80" value="${escape(facility?.name ?? '')}"></div>`
+      + selectField('facility-type', 'Facility type', Object.entries(facilityTypes).map(([id, item]) => [id, item.label]), type)
+      + `<div class="field"><label for="facility-areas">Wards or areas, one per line</label>
+          <textarea id="facility-areas" name="facility-areas" rows="5" required${facility ? '' : ` data-starter="${type}"`}>${escape(areas.join('\n'))}</textarea>
+        </div>
+        <button type="button" class="link-button" data-action="preset-areas">Use suggested locations</button>
+        <p id="facility-error" class="form-error" role="alert" hidden></p>`, 'Save facility', async data => {
+        const name = data.get('facility-name').trim()
+        const newType = data.get('facility-type')
+        const locations = cleanLabels(data.get('facility-areas'))
+        const error = dialog.querySelector('#facility-error')
+        const duplicate = facilities => facilities.some(item => item.id !== facility?.id && item.name.toLowerCase() === name.toLowerCase())
+        const message = !name ? 'Enter a facility name.'
+          : !validLabels(locations) ? 'Enter at least one ward or area. Use up to 80 characters per label.'
+            : duplicate(state().settings.facilities) ? 'A facility with that name already exists.' : ''
+        if (message) {
+          error.textContent = message
+          error.hidden = false
+          return
+        }
+        if (await changeState(latest => {
+          const { facilities } = latest.settings
+          const saved = { id: facility?.id ?? key(), name, type: newType, areas: locations }
+          if (duplicate(facilities)) throw new WorkspaceChanged()
+          if (facility) {
+            const current = facilityById(latest.settings, facility.id)
+            if (!current || JSON.stringify(current) !== JSON.stringify(facility)) throw new WorkspaceChanged()
+            Object.assign(current, saved)
+          } else facilities.push(saved)
+          const active = latest.round
+          if (active.facilityId === saved.id && !locations.includes(active.area)
+            && !latest.observations.some(entry => entry.roundId === active.id)) active.area = ''
+        })) {
+          dialog.close()
+          render()
+          notify('Facility saved.')
+        }
+      })
+  }
+
+  function locationFields(session, currentArea) {
+    const { facilities } = state().settings
+    const facility = facilities.find(item => item.id === session.facilityId) ?? facilities[0]
+    return selectField('location-facility', 'Facility', facilityOptions(facilities), facility.id, '', true)
+      + selectField('location-area', 'Ward or area', facility.areas, currentArea, 'Select a ward or area', true)
+      + '<button type="button" class="link-button" data-action="manage-facilities">Manage facilities and locations</button>'
+  }
+
+  const pickedLocation = data => ({ facilityId: data.get('location-facility'), area: data.get('location-area') })
+
+  function requireLocation(latest, location) {
+    if (!location.area || !facilityById(latest.settings, location.facilityId)?.areas.includes(location.area)) {
+      throw new WorkspaceChanged()
+    }
+  }
+
+  function chooseLocation() {
+    const session = state().round
+    openDialog('Choose audit location', 'Select the facility and ward or area for this round.',
+      locationFields(session, session.area), 'Set location', async data => {
+        const location = pickedLocation(data)
+        if (await changeState(latest => {
+          const active = inRound(latest, session.id)
+          if (latest.observations.some(entry => entry.roundId === session.id)) throw new WorkspaceChanged()
+          requireLocation(latest, location)
+          Object.assign(active, location)
+        })) {
+          dialog.close()
+          render()
+          notify('Audit location set.')
+        }
+      })
+  }
+
   function addPerson() {
     const { settings, round: session } = state()
-    const field = (name, label, choices) => `<div class="field"><label for="add-${name}">${label}</label>
-      <select id="add-${name}" name="${name}" required>${options([['', `Select ${label.toLowerCase()}`], ...choices], '')}</select></div>`
-    openDialog('Add a person', 'Choose a role and service line. Use the same person label throughout this round.',
-      field('role', 'Role', settings.roles) + field('service', 'Service line', settings.services),
+    openDialog('Add a person', 'Choose a role. Use the same person label throughout this round.',
+      selectField('add-role', 'Role', settings.roles, '', 'Select a role', true),
       'Add person', async data => {
-        const person = { id: key(), role: data.get('role'), service: data.get('service') }
+        const person = { id: key(), role: data.get('add-role') }
         if (await changeState(latest => {
           const activeRound = inRound(latest, session.id)
-          if (!latest.settings.roles.includes(person.role) || !latest.settings.services.includes(person.service)) {
-            throw new WorkspaceChanged()
-          }
+          if (!latest.settings.roles.includes(person.role)) throw new WorkspaceChanged()
           activeRound.people.push({ ...person, number: activeRound.nextNumber++ })
         })) {
           selected = person.id
@@ -399,19 +513,21 @@
   }
 
   function newRound() {
-    const { id } = state().round
-    openDialog('Start a new round?', 'Saved observations stay in Reports. The new round starts with a fresh set of person labels.',
-      '', 'Start new round', async () => {
+    const session = state().round
+    openDialog('Start a new round', 'Choose the location for this round. Saved observations stay in Reports.',
+      locationFields(session, session.area), 'Start new round', async data => {
+        const location = pickedLocation(data)
         if (await changeState(latest => {
-          inRound(latest, id)
-          latest.round = round()
+          inRound(latest, session.id)
+          requireLocation(latest, location)
+          latest.round = round(location.facilityId, location.area)
         })) {
           selected = null
           drafts.clear()
           mode = 'hygiene'
           dialog.close()
           render()
-          document.querySelector('#round-area')?.focus()
+          document.querySelector('#add-person')?.focus({ preventScroll: true })
           notify('New round started.')
         }
       })
@@ -438,22 +554,41 @@
     const kind = mode
     const tags = [...draft[kind]].sort()
     const check = kind === 'hygiene' ? '' : draft.check
-    if (!person || !session.area || !tags.length || (kind === 'precautions' && !check)) return
+    if (!person || !tags.length || (kind === 'precautions' && !check)) return
 
     const entry = {
-      id: key(), roundId: session.id, personId: person.id, area: session.area,
-      role: person.role, service: person.service, kind, tags, check, outcome, date: localDate(),
+      id: key(), roundId: session.id, personId: person.id,
+      role: person.role, kind, tags, check, outcome, date: localDate(),
     }
-    if (await changeState(latest => {
-      const activeRound = inRound(latest, session.id)
-      if (activeRound.area !== session.area || !activeRound.people.some(item => item.id === person.id)
-        || (check && !latest.settings.checks.includes(check))) throw new WorkspaceChanged()
-      latest.observations.push(entry)
-    })) {
-      if (kind === 'hygiene') draft.hygiene = []
-      render()
-      notify(`Person ${person.number} · ${outcomes[outcome]} logged.`)
+
+    async function saveAt(location) {
+      const saved = await changeState(latest => {
+        const active = inRound(latest, session.id)
+        if (active.facilityId !== session.facilityId || active.area !== session.area
+          || !active.people.some(item => item.id === person.id)
+          || (check && !latest.settings.checks.includes(check))) throw new WorkspaceChanged()
+        if (!active.area) {
+          requireLocation(latest, location)
+          Object.assign(active, location)
+        }
+        latest.observations.push({ ...entry, ...location })
+      })
+      if (saved) {
+        if (kind === 'hygiene') draft.hygiene = []
+        render()
+        notify(`Person ${person.number} · ${outcomes[outcome]} logged.`)
+      }
+      return saved
     }
+
+    if (session.area) {
+      await saveAt({ facilityId: session.facilityId, area: session.area })
+      return
+    }
+    openDialog('Choose audit location', `Set the ward or area to save ${outcomes[outcome].toLowerCase()} for person ${person.number}.`,
+      locationFields(session, ''), 'Save observation', async data => {
+        if (await saveAt(pickedLocation(data))) dialog.close()
+      })
   }
 
   async function undoLast() {
@@ -491,7 +626,10 @@
     const isExample = Boolean(demo)
     trigger.disabled = true
     try {
-      const blob = await RoundsWorkbook.workbook(rows, { ...filters }, state().settings.minimum, isExample)
+      const { settings } = state()
+      const facilityLabel = facilityById(settings, filters.facility)?.name
+      const locationLabel = reportAreas().find(([id]) => id === filters.area)?.[1]
+      const blob = await RoundsWorkbook.workbook(rows, { ...filters, facilityLabel, locationLabel }, settings.minimum, isExample)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -514,9 +652,24 @@
     const { action, value } = trigger.dataset
     switch (action) {
       case 'demo': toggleDemo(); break
+      case 'location': chooseLocation(); break
       case 'new-round': newRound(); break
       case 'add-person': addPerson(); break
+      case 'add-facility': editFacility(); break
+      case 'edit-facility': editFacility(facilityById(state().settings, value)); break
       case 'cancel': dialog.close(); break
+      case 'manage-facilities':
+        dialog.close()
+        location.hash = 'settings'
+        break
+      case 'preset-areas': {
+        const type = dialog.querySelector('#facility-type').value
+        const areas = dialog.querySelector('#facility-areas')
+        areas.value = facilityTypes[type].areas.join('\n')
+        areas.dataset.starter = type
+        areas.focus()
+        break
+      }
       case 'remove-person': await removePerson(value); break
       case 'outcome': await recordOutcome(value); break
       case 'undo': await undoLast(); break
@@ -540,21 +693,22 @@
 
   document.addEventListener('change', async event => {
     const { id, value } = event.target
-    if (id === 'round-area') {
-      const roundId = state().round.id
-      await changeState(latest => {
-        const activeRound = inRound(latest, roundId)
-        if (latest.observations.some(entry => entry.roundId === roundId) || (value && !latest.settings.areas.includes(value))) {
-          throw new WorkspaceChanged()
-        }
-        activeRound.area = value
-      })
-      render()
+    if (id === 'location-facility') {
+      const facility = facilityById(state().settings, value)
+      dialog.querySelector('#location-area').innerHTML = options([['', 'Select a ward or area'], ...(facility?.areas ?? [])], '')
+    } else if (id === 'facility-type') {
+      const areas = dialog.querySelector('#facility-areas')
+      const starter = areas.dataset.starter
+      if (starter && areas.value === facilityTypes[starter].areas.join('\n')) {
+        areas.value = facilityTypes[value].areas.join('\n')
+        areas.dataset.starter = value
+      }
     } else if (id === 'check') {
       draftFor(currentPerson()).check = value
       render()
     } else if (page() === 'reports' && Object.hasOwn(filters, id)) {
       filters[id] = value
+      if (id === 'facility') filters.area = ''
       if (id === 'metric' && ['moment', 'precaution', 'check'].includes(filters.group)) filters.group = 'area'
       render()
     }
@@ -571,10 +725,9 @@
         notify('Reporting minimum saved.')
       }
     } else if (event.target.id === 'options-form') {
-      const names = ['areas', 'roles', 'services', 'checks']
-      const lists = Object.fromEntries(names.map(name => [name,
-        [...new Set(data.get(name).split(/\r?\n/).map(line => line.trim()).filter(Boolean))]]))
-      if (Object.values(lists).some(items => !items.length || items.some(item => item.length > 80))) {
+      const names = ['roles', 'checks']
+      const lists = Object.fromEntries(names.map(name => [name, cleanLabels(data.get(name))]))
+      if (!Object.values(lists).every(validLabels)) {
         const error = document.querySelector('#list-error')
         error.textContent = 'Enter at least one label in each list and keep each label to 80 characters.'
         error.hidden = false
@@ -582,8 +735,6 @@
       }
       if (await changeState(latest => {
         Object.assign(latest.settings, lists)
-        const { id, area } = latest.round
-        if (!lists.areas.includes(area) && !latest.observations.some(entry => entry.roundId === id)) latest.round.area = ''
       })) {
         for (const draft of drafts.values()) if (!lists.checks.includes(draft.check)) draft.check = ''
         render()

@@ -12,8 +12,8 @@ The site is static and uses relative paths. It needs no build, login, database, 
 
 ## Run a round
 
-1. In **Settings**, review the facility areas, roles, service lines, posted precaution checks, and reporting minimum. Enter group labels only.
-2. In **Live audit**, select the facility area. Add each person once per round by role and service line. Use the temporary person tiles to switch between people. You can track people from different roles and service lines in the same round.
+1. In **Settings**, add or edit facility profiles. Choose a hospital, LTACH, SNF, vSNF, outpatient, or custom starting list and use each facility’s own ward or area names. Review staff roles, posted precaution checks, and the reporting minimum.
+2. In **Live audit**, choose the facility and ward or area for the round. Add each person once by role and use their temporary tiles to switch between people. If the location is still blank, the first outcome tap opens the location picker and saves that observation after you confirm.
 3. For **Hand hygiene**, select every moment that applies to a single observed opportunity, then choose **Hand rub**, **Soap & water**, or **Missed**. When moments coincide, one action is counted overall and is represented in each applicable moment row. Record opportunities only when the outcome can be observed.
 4. For **Precautions**, select the posted type or types and the requirement you observed. Choose **Met**, **Missed**, or **Unable to assess**. The type and requirement stay selected for that person so repeated checks take one tap. Score checks against your facility’s policy.
 5. Use **Undo last** to correct the most recent observation. Start a **New round** when you move to a new area or start a new observation period.
@@ -24,13 +24,13 @@ Moments 1–5 follow WHO. **Moment 6 · After glove removal** tracks an addition
 
 ## Report and export
 
-Choose a measure and group the table by facility area, service line, role, hand hygiene moment, precaution type, or precaution check, as applicable. Filter by area and observation date. **Export Excel** downloads the current table as a filterable `.xlsx` file with its filter choices and reporting minimum. Use the browser workspace to build additional views.
+Choose a measure and group the table by ward or area, facility, role, hand hygiene moment, precaution type, or precaution check. Filter by facility, ward or area, and observation date. Reports keep identical ward names at different facilities separate. **Export Excel** downloads the current table as a filterable `.xlsx` file with its filter choices and reporting minimum.
 
 The default reporting minimum is five people. This is a configurable product default. Each group and measure must reach the minimum in a single round under the current filters. The people column is a lower bound because the app does not link a person's observations between rounds. Keep one label per person within a round so the lower bound is meaningful. Repeat observations by the same person count as opportunities and count once toward the headcount within that group and round. **Unable to assess** entries are excluded from the headcount and rate. Below-minimum rows omit all counts and rates in the table and workbook. Rows grouped by hand hygiene moment or precaution type may overlap.
 
 ## Data storage
 
-Live observations and settings are stored in the current browser profile for the current site URL. The app collects role, service line, area, observation date, audit selections, and temporary person keys. It collects no names, patient identifiers, room numbers, or free-text observation notes. The Excel export contains aggregate rows only. GitHub Pages serves the app files and receives no observation records.
+Live observations and settings are stored in the current browser profile for the current site URL. Audit records include staff role, facility, ward or area, observation date, selections, and temporary person keys. Use location labels without patient identifiers. The Excel export contains aggregate rows only. GitHub Pages serves the app files and receives no observation records.
 
 Each browser profile has its own dataset. Export reports you need to keep before clearing site data or changing browsers or hosting URLs. Excel exports cannot be imported as source observations. Review intended report audiences and overlapping filters before sharing results, since small-group suppression cannot remove what readers may infer from other reports or outside knowledge.
 

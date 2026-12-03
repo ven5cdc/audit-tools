@@ -22,8 +22,8 @@
     unclear: 'Unable to assess',
   }
   const dimensions = {
-    area: 'Facility area',
-    service: 'Service line',
+    facility: 'Facility',
+    area: 'Ward or area',
     role: 'Role',
     moment: 'Hand hygiene moment',
     precaution: 'Precaution type',
@@ -31,10 +31,18 @@
   }
   const metrics = { hygiene: 'Hand hygiene', precautions: 'Precautions' }
 
+  const defaultFacilityId = 'initial-facility'
+  const facilityTypes = {
+    hospital: { label: 'Hospital', areas: ['Emergency department', 'Intensive care unit', 'Medical–surgical unit', 'Outpatient clinic'] },
+    ltach: { label: 'LTACH', areas: ['Medical unit', 'Respiratory care unit', 'Rehabilitation area'] },
+    snf: { label: 'SNF', areas: ['Long-term care wing', 'Short-stay rehabilitation', 'Dining or activities area'] },
+    vsnf: { label: 'vSNF', areas: ['Ventilator care unit', 'Skilled nursing wing', 'Rehabilitation area'] },
+    clinic: { label: 'Outpatient or clinic', areas: ['Exam area', 'Procedure area', 'Infusion area'] },
+    other: { label: 'Other or custom', areas: ['General care area'] },
+  }
   const defaults = {
-    areas: ['Emergency department', 'Intensive care unit', 'Medical–surgical unit', 'Outpatient clinic'],
+    facilities: [{ id: defaultFacilityId, name: 'My facility', type: 'other', areas: facilityTypes.other.areas }],
     roles: ['Nurse', 'Physician / APP', 'Nursing assistant', 'Respiratory therapist', 'Environmental services', 'Other'],
-    services: ['Emergency medicine', 'Critical care', 'Medicine', 'Surgery', 'Rehabilitation', 'Environmental services', 'Other'],
     checks: ['PPE on before entry', 'Correct PPE in use', 'PPE removed as required', 'Room or door setup', 'Patient transport', 'Other posted step'],
     minimum: 5,
   }
@@ -48,12 +56,26 @@
     return [date.getFullYear(), part(date.getMonth() + 1), part(date.getDate())].join('-')
   }
 
-  function round(area = '') {
-    return { id: key(), area, people: [], nextNumber: 1 }
+  function round(facilityId = defaultFacilityId, area = '') {
+    return { id: key(), facilityId, area, people: [], nextNumber: 1 }
   }
 
   function setup() {
-    return { version: 1, settings: structuredClone(defaults), round: round(), observations: [] }
+    return { version: 2, settings: structuredClone(defaults), round: round(), observations: [] }
+  }
+
+  function restoreWorkspace(data) {
+    if (!data.settings || !data.round || !Array.isArray(data.observations)) throw new Error('Unsupported workspace')
+    if (data.version === 2 && Array.isArray(data.settings.facilities) && data.settings.facilities.length) return data
+    if (data.version !== 1 || !Array.isArray(data.settings.areas)) throw new Error('Unsupported workspace version')
+
+    const { areas, roles, checks, minimum } = data.settings
+    return {
+      version: 2,
+      settings: { roles, checks, minimum, facilities: [{ ...defaults.facilities[0], areas }] },
+      round: { ...data.round, facilityId: defaultFacilityId },
+      observations: data.observations.map(record => ({ ...record, facilityId: defaultFacilityId })),
+    }
   }
 
   function evidence(records) {
@@ -67,6 +89,9 @@
     return distinct
   }
 
+  const areaKey = (facilityId, area) => JSON.stringify([facilityId, area])
+  const areaLabel = (area, facilityName) => facilityName ? `${area} · ${facilityName}` : area
+
   function groupValues(record, dimension) {
     if (dimension === 'moment') {
       return moments.filter(moment => record.tags.includes(moment.id)).map(moment => moment.label)
@@ -77,19 +102,29 @@
     return [record[dimension]]
   }
 
-  function report(observations, filters, minimum) {
+  function report(observations, filters, settings) {
+    const { minimum, facilities } = settings
+    const facilityNames = new Map(facilities.map(({ id, name }) => [id, name]))
     const groups = new Map()
     for (const record of observations) {
       if (record.kind !== filters.metric || record.outcome === 'unclear') continue
-      if (filters.area && record.area !== filters.area) continue
+      if (filters.facility && record.facilityId !== filters.facility) continue
+      const locationKey = areaKey(record.facilityId, record.area)
+      if (filters.area && locationKey !== filters.area) continue
       if (filters.from && record.date < filters.from) continue
       if (filters.to && record.date > filters.to) continue
-      for (const value of groupValues(record, filters.group)) {
-        if (!groups.has(value)) groups.set(value, [])
-        groups.get(value).push(record)
+      const facilityName = facilityNames.get(record.facilityId)
+      const items = filters.group === 'facility'
+        ? [[record.facilityId, facilityName]]
+        : filters.group === 'area'
+          ? [[locationKey, areaLabel(record.area, !filters.facility && facilities.length > 1 ? facilityName : '')]]
+          : groupValues(record, filters.group).map(value => [value, value])
+      for (const [id, name] of items) {
+        if (!groups.has(id)) groups.set(id, { name, records: [] })
+        groups.get(id).records.push(record)
       }
     }
-    const rows = [...groups.entries()].map(([name, records]) => {
+    const rows = [...groups.values()].map(({ name, records }) => {
       const people = evidence(records)
       if (people < minimum) return { name, hidden: true }
       const met = records.filter(record => record.outcome !== 'missed').length
@@ -103,24 +138,26 @@
 
   function example() {
     const state = setup()
-    const [ed, icu, medical] = state.settings.areas
+    const hospital = { id: 'example-hospital', name: 'Example Hospital', type: 'hospital', areas: [...facilityTypes.hospital.areas] }
+    const nursing = { id: 'example-snf', name: 'Example Nursing Center', type: 'snf', areas: [...facilityTypes.snf.areas] }
+    state.settings.facilities = [hospital, nursing]
+    const [ed, icu, medical] = hospital.areas
     const [nurse, physician, assistant, respiratory] = state.settings.roles
-    const [emergency, critical, medicine, surgery] = state.settings.services
     const makeRecord = (session, person, kind, tags, outcome, time, check = '') => ({
-      id: key(), roundId: session.id, personId: person.id, area: session.area,
-      role: person.role, service: person.service, kind, tags, outcome, check, date: localDate(time),
+      id: key(), roundId: session.id, personId: person.id, facilityId: session.facilityId, area: session.area,
+      role: person.role, kind, tags, outcome, check, date: localDate(time),
     })
     const samples = [
-      [ed, emergency, 7, 2], [icu, critical, 6, 3], [medical, medicine, 8, 5],
-      [medical, surgery, 2, 7], [ed, emergency, 6, 9],
+      [hospital.id, ed, 7, 2], [hospital.id, icu, 6, 3], [hospital.id, medical, 8, 5],
+      [nursing.id, nursing.areas[0], 6, 7], [nursing.id, nursing.areas[1], 2, 9],
     ]
     const roles = [nurse, physician, assistant, respiratory]
-    for (const [area, service, size, daysAgo] of samples) {
-      const session = round(area)
+    for (const [facilityId, area, size, daysAgo] of samples) {
+      const session = round(facilityId, area)
       const day = new Date()
       day.setDate(day.getDate() - daysAgo)
       for (let personNumber = 0; personNumber < size; personNumber++) {
-        const person = { id: key(), role: roles[personNumber % roles.length], service }
+        const person = { id: key(), role: roles[personNumber % roles.length] }
         for (const [step, moment] of moments.entries()) {
           const tags = [moment.id]
           if (step === 3 && personNumber % 3 === 0) tags.unshift('3')
@@ -132,11 +169,11 @@
         state.observations.push(makeRecord(session, person, 'precautions', [type], personNumber % 5 === 1 ? 'missed' : 'met', day, state.settings.checks[0]))
       }
     }
-    state.round = round(icu)
+    state.round = round(hospital.id, icu)
     state.round.people = [
-      { id: key(), number: 1, role: nurse, service: critical },
-      { id: key(), number: 2, role: respiratory, service: critical },
-      { id: key(), number: 3, role: physician, service: medicine },
+      { id: key(), number: 1, role: nurse },
+      { id: key(), number: 2, role: respiratory },
+      { id: key(), number: 3, role: physician },
     ]
     state.round.nextNumber = 4
     state.observations.push(
@@ -146,5 +183,8 @@
     return state
   }
 
-  globalThis.RoundsModel = { moments, precautions, outcomes, dimensions, metrics, localDate, key, round, setup, report, example }
+  globalThis.RoundsModel = {
+    moments, precautions, outcomes, dimensions, metrics, facilityTypes, localDate, key, round, setup,
+    restoreWorkspace, areaKey, areaLabel, report, example,
+  }
 })()
