@@ -7,6 +7,7 @@
     { id: '3', label: 'After risk of body fluid exposure' },
     { id: '4', label: 'After touching a patient' },
     { id: '5', label: 'After touching patient surroundings' },
+    { id: '6', label: 'After glove removal' },
   ]
   const precautions = [
     { id: 'contact', label: 'Contact' },
@@ -120,9 +121,10 @@
       day.setDate(day.getDate() - daysAgo)
       for (let personNumber = 0; personNumber < size; personNumber++) {
         const person = { id: key(), role: roles[personNumber % roles.length], service }
-        for (let step = 0; step < 5; step++) {
-          const tags = [moments[step].id]
+        for (const [step, moment] of moments.entries()) {
+          const tags = [moment.id]
           if (step === 3 && personNumber % 3 === 0) tags.unshift('3')
+          if (step === 2 && personNumber % 3 === 0) tags.push('6')
           const outcome = (personNumber * 3 + step + daysAgo) % 7 === 0 ? 'missed' : step === 2 ? 'wash' : 'rub'
           state.observations.push(makeRecord(session, person, 'hygiene', tags, outcome, day))
         }

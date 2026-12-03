@@ -18,7 +18,9 @@ The site is static and uses relative paths. It needs no build, login, database, 
 4. For **Precautions**, select the posted type or types and the requirement you observed. Choose **Met**, **Missed**, or **Unable to assess**. The type and requirement stay selected for that person so repeated checks take one tap. Score checks against your facility’s policy.
 5. Use **Undo last** to correct the most recent observation. Start a **New round** when you move to a new area or start a new observation period.
 
-[WHO hand hygiene observation tools](https://www.who.int/teams/integrated-health-services/infection-prevention-control/hand-hygiene/monitoring-tools) · [CDC transmission-based precautions](https://www.cdc.gov/infection-control/hcp/basics/transmission-based-precautions.html)
+Moments 1–5 follow WHO. **Moment 6 · After glove removal** tracks an additional hand hygiene indication. If glove removal and another moment share one hand hygiene opportunity, select both and log the outcome once.
+
+[WHO hand hygiene observation tools](https://www.who.int/teams/integrated-health-services/infection-prevention-control/hand-hygiene/monitoring-tools) · [CDC hand hygiene and glove use](https://www.cdc.gov/clean-hands/hcp/clinical-safety/) · [CDC transmission-based precautions](https://www.cdc.gov/infection-control/hcp/basics/transmission-based-precautions.html)
 
 ## Report and export
 

@@ -249,7 +249,7 @@ dialog .field { margin-bottom: 10px; }
   .person-list li { flex: 1 1 145px; min-width: 0; margin: 0; }
   .person-tile { min-height: 44px; }
   .choice { min-height: 48px; gap: 6px; padding: 6px; font-size: 12px; }
-  .choice-list:not(.type-list) .choice:last-child { grid-column: 1 / -1; }
+  .choice-list:not(.type-list) .choice:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .moment-number { width: 22px; height: 22px; }
   .choice-indicator { width: 13px; height: 13px; }
   .outcomes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

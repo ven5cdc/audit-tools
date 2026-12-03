@@ -332,9 +332,11 @@
         </form>
         <section class="card settings-card">
           ${cardTitle('info', 'Audit references')}
+          <p class="help">Moments 1–5 follow WHO. Moment 6 is an additional audit item for hand hygiene after glove removal.</p>
           <p class="help">Use your facility’s protocol for posted precautions and what counts as a successful check.</p>
           <div class="references">
             <a href="https://www.who.int/teams/integrated-health-services/infection-prevention-control/hand-hygiene/monitoring-tools" target="_blank" rel="noopener noreferrer">WHO hand hygiene monitoring</a>
+            <a href="https://www.cdc.gov/clean-hands/hcp/clinical-safety/" target="_blank" rel="noopener noreferrer">CDC hand hygiene and glove use</a>
             <a href="https://www.cdc.gov/infection-control/hcp/basics/transmission-based-precautions.html" target="_blank" rel="noopener noreferrer">CDC transmission-based precautions</a>
           </div>
         </section>
