@@ -12,8 +12,8 @@ The site is static and uses relative paths. It needs no build, login, database, 
 
 ## Run a round
 
-1. In **Settings**, add or edit facility profiles. Choose a hospital, LTACH, SNF, vSNF, outpatient, or custom starting list and use each facility’s own ward or area names. Review staff roles, posted precaution checks, and the reporting minimum.
-2. In **Live audit**, choose a staff role. The role stays selected until you tap another one. Choose the facility and ward or area once for the round. If the location is still blank, the first outcome tap opens the location picker and saves the observation after you confirm.
+1. In **Settings**, add or edit a facility profile and choose its care setting. Tap relevant location suggestions, add all suggestions, or enter the facility’s own ward or area names one per line. Choose **Other or custom** to name a setting yourself. Review staff roles, posted precaution checks, and the reporting minimum.
+2. In **Live audit**, choose a staff role. The role stays selected until you tap another one. Choose the facility and ward or area once for the round. Use **Add a location** in the picker to save a new ward or area to the chosen facility. If the location is still blank, the first outcome tap opens the location picker and saves the observation after you confirm.
 3. For **Hand hygiene**, select every moment that applies to a single observed opportunity, then choose **Hand rub**, **Soap & water**, or **Missed**. When moments coincide, one action is counted overall and is represented in each applicable moment row. Record opportunities only when the outcome can be observed.
 4. For **Precautions**, select the posted type or types and the requirement you observed. Choose **Met**, **Missed**, or **Unable to assess**. The type and requirement stay selected for that person so repeated checks take one tap. Score checks against your facility’s policy.
 5. Use **Undo last** to correct the most recent observation. Start a **New round** when you move to a new area or start a new observation period.
@@ -21,6 +21,8 @@ The site is static and uses relative paths. It needs no build, login, database, 
 Moments 1–5 follow WHO. **Moment 6 · After glove removal** tracks an additional hand hygiene indication. If glove removal and another moment share one hand hygiene opportunity, select both and log the outcome once.
 
 [WHO hand hygiene observation tools](https://www.who.int/teams/integrated-health-services/infection-prevention-control/hand-hygiene/monitoring-tools) · [CDC hand hygiene and glove use](https://www.cdc.gov/clean-hands/hcp/clinical-safety/) · [CDC transmission-based precautions](https://www.cdc.gov/infection-control/hcp/basics/transmission-based-precautions.html)
+
+Care setting choices draw on [CMS provider categories](https://www.cms.gov/training-education/find-provider-type/facilities) and [CDC healthcare setting examples](https://www.cdc.gov/infection-control/hcp/healthcare-personnel-infrastructure-routine-practices/introduction.html). Suggested locations are starting points for building a facility’s audit list.
 
 ## Report and export
 

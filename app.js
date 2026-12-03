@@ -2,7 +2,7 @@
   'use strict'
 
   const {
-    moments, precautions, outcomes, dimensions, metrics, facilityTypes, localDate, key, round,
+    moments, precautions, outcomes, dimensions, metrics, facilityGroups, facilityTypes, localDate, key, round,
     setup, restoreWorkspace, areaKey, areaLabel, headcountKey, assessedScopes, report, example,
   } = RoundsModel
   const storageKey = `rounds-audit.v1:${new URL('.', location.href).pathname}`
@@ -132,6 +132,8 @@
 
   const facilityOptions = facilities => facilities.map(({ id, name }) => [id, name])
   const facilityById = (settings, id) => settings.facilities.find(facility => facility.id === id)
+  const settingId = facility => [facility.setting, facility.type].find(id => Object.hasOwn(facilityTypes, id)) ?? 'other'
+  const settingLabel = facility => facility.settingName || facilityTypes[settingId(facility)].label
 
   function pageHead(title, subtitle, action = '') {
     return `<div class="page-head"><div><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`
@@ -329,13 +331,13 @@
       <div class="settings-grid">
         <section class="card settings-card" aria-label="Facilities and locations">
           <div class="panel-header">
-            ${cardTitle('building', 'Facilities and locations', 'Each facility keeps its own list of wards or areas.')}
+          ${cardTitle('building', 'Facilities and locations', 'Choose a care setting and build the location list for each facility.')}
             ${button('add-facility', 'Add facility', 'plus', { className: 'primary', extra: saveDisabled })}
           </div>
           <ul class="facility-list">
             ${settings.facilities.map(facility => `<li>
               <div><strong>${escape(facility.name)}</strong>
-                <small>${facilityTypes[facility.type].label} · ${facility.areas.length} ${facility.areas.length === 1 ? 'location' : 'locations'}</small></div>
+                <small>${escape(settingLabel(facility))} · ${facility.areas.length} ${facility.areas.length === 1 ? 'location' : 'locations'}</small></div>
               ${button('edit-facility', 'Edit', 'settings', {
                 id: `edit-facility-${facility.id}`, value: facility.id,
                 extra: ` aria-label="Edit ${escape(facility.name)}"${saveDisabled}`,
@@ -404,27 +406,88 @@
 
   const cleanLabels = text => [...new Set(text.split(/\r?\n/).map(line => line.trim()).filter(Boolean))]
   const validLabels = labels => labels.length && labels.every(label => label.length <= 80)
+  const sameLabel = (a, b) => a.toLowerCase() === b.toLowerCase()
+
+  function settingField(selected) {
+    const groups = Object.entries(facilityGroups).map(([id, label]) => {
+      const entries = Object.entries(facilityTypes).filter(([, item]) => item.group === id)
+        .map(([key, item]) => [key, item.label])
+      return `<optgroup label="${label}">${options(entries, selected)}</optgroup>`
+    })
+    return `<div class="field"><label for="facility-type">Care setting</label>
+      <select id="facility-type" name="facility-type" required>
+        ${options([['', 'Choose a care setting']], selected)}${groups.join('')}
+      </select></div>`
+  }
+
+  function refreshLocationSuggestions() {
+    const setting = facilityTypes[dialog.querySelector('#facility-type').value]
+    const list = dialog.querySelector('#facility-suggestions')
+    const custom = dialog.querySelector('#custom-setting')
+    const customInput = dialog.querySelector('#facility-setting-name')
+    custom.hidden = setting !== facilityTypes.other
+    customInput.disabled = custom.hidden
+    list.hidden = !setting
+    if (!setting) return
+
+    const selected = cleanLabels(dialog.querySelector('#facility-areas').value)
+    const focused = list.contains(document.activeElement) ? document.activeElement.id : ''
+    const suggestions = setting.areas.map((label, index) => {
+      const active = selected.some(area => sameLabel(area, label))
+      return button('toggle-suggestion', escape(label), active ? 'check' : 'plus', {
+        id: `suggestion-${index}`, value: escape(label), className: 'suggestion-chip',
+        extra: ` aria-pressed="${active}"`,
+      })
+    })
+    list.innerHTML = `<div class="suggestion-heading">
+      <h3 id="suggestion-heading">Suggested locations</h3>
+      <button class="link-button" type="button" id="add-suggestions" data-action="add-suggestions">Add all suggestions</button>
+    </div><div class="suggestion-grid" role="group" aria-labelledby="suggestion-heading">${suggestions.join('')}</div>`
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true })
+  }
+
+  function updateSuggestedLocations(label) {
+    const input = dialog.querySelector('#facility-areas')
+    const current = cleanLabels(input.value)
+    const suggested = facilityTypes[dialog.querySelector('#facility-type').value].areas
+    if (label) {
+      const exists = current.some(area => sameLabel(area, label))
+      input.value = (exists ? current.filter(area => !sameLabel(area, label)) : [...current, label]).join('\n')
+    } else {
+      input.value = [...current, ...suggested.filter(area => !current.some(label => sameLabel(label, area)))].join('\n')
+    }
+    refreshLocationSuggestions()
+  }
 
   function editFacility(facility) {
-    const type = facility?.type ?? 'other'
-    const areas = facility?.areas ?? facilityTypes[type].areas
-    openDialog(facility ? 'Edit facility' : 'Add facility', 'Use the facility’s own ward, wing, unit, or care area names.',
+    const selected = facility ? settingId(facility) : ''
+    const areas = facility?.areas ?? []
+    openDialog(facility ? 'Edit facility' : 'Add facility', 'Choose the setting, then build the list of locations you audit.',
       `<div class="field"><label for="facility-name">Facility name</label>
         <input id="facility-name" name="facility-name" required maxlength="80" value="${escape(facility?.name ?? '')}"></div>`
-      + selectField('facility-type', 'Facility type', Object.entries(facilityTypes).map(([id, item]) => [id, item.label]), type)
-      + `<div class="field"><label for="facility-areas">Wards or areas, one per line</label>
-          <textarea id="facility-areas" name="facility-areas" rows="5" required${facility ? '' : ` data-starter="${type}"`}>${escape(areas.join('\n'))}</textarea>
+      + settingField(selected)
+      + `<div class="field" id="custom-setting" hidden>
+          <label for="facility-setting-name">Custom setting name</label>
+          <input id="facility-setting-name" name="facility-setting-name" maxlength="80" placeholder="Optional"
+            value="${escape(facility?.settingName ?? '')}">
         </div>
-        <button type="button" class="link-button" data-action="preset-areas">Use suggested locations</button>
+        <section class="facility-suggestions" id="facility-suggestions" aria-label="Suggested locations" hidden></section>
+        <div class="field"><label for="facility-areas">Wards or areas, one per line</label>
+          <textarea id="facility-areas" name="facility-areas" rows="4" required aria-describedby="location-list-help">${escape(areas.join('\n'))}</textarea>
+          <small class="help" id="location-list-help">Tap suggestions to add or remove them, or type the facility’s own names.</small>
+        </div>
         <p id="facility-error" class="form-error" role="alert" hidden></p>`, 'Save facility', async data => {
         const name = data.get('facility-name').trim()
-        const newType = data.get('facility-type')
+        const setting = data.get('facility-type')
+        const type = facilityTypes[setting]
+        const customName = (data.get('facility-setting-name') ?? '').trim()
         const locations = cleanLabels(data.get('facility-areas'))
         const error = dialog.querySelector('#facility-error')
-        const duplicate = facilities => facilities.some(item => item.id !== facility?.id && item.name.toLowerCase() === name.toLowerCase())
+        const duplicate = facilities => facilities.some(item => item.id !== facility?.id && sameLabel(item.name, name))
         const message = !name ? 'Enter a facility name.'
-          : !validLabels(locations) ? 'Enter at least one ward or area. Use up to 80 characters per label.'
-            : duplicate(state().settings.facilities) ? 'A facility with that name already exists.' : ''
+          : !type ? 'Choose a care setting.'
+            : !validLabels(locations) ? 'Enter at least one ward or area. Use up to 80 characters per label.'
+              : duplicate(state().settings.facilities) ? 'A facility with that name already exists.' : ''
         if (message) {
           error.textContent = message
           error.hidden = false
@@ -432,7 +495,10 @@
         }
         if (await changeState(latest => {
           const { facilities } = latest.settings
-          const saved = { id: facility?.id ?? key(), name, type: newType, areas: locations }
+          const saved = {
+            id: facility?.id ?? key(), name, type: type.base ?? setting, setting,
+            settingName: setting === 'other' ? customName : '', areas: locations,
+          }
           if (duplicate(facilities)) throw new WorkspaceChanged()
           if (facility) {
             const current = facilityById(latest.settings, facility.id)
@@ -448,34 +514,74 @@
           notify('Facility saved.')
         }
       })
+    refreshLocationSuggestions()
   }
 
   function locationFields(session, currentArea) {
     const { facilities } = state().settings
     const facility = facilities.find(item => item.id === session.facilityId) ?? facilities[0]
     return selectField('location-facility', 'Facility', facilityOptions(facilities), facility.id, '', true)
+      + `<p class="location-setting" id="location-setting">${escape(settingLabel(facility))}</p>`
       + selectField('location-area', 'Ward or area', facility.areas, currentArea, 'Select a ward or area', true)
-      + '<button type="button" class="link-button" data-action="manage-facilities">Manage facilities and locations</button>'
+      + `<div class="field" id="new-location-field" hidden>
+          <label for="location-new-area">New ward or area</label>
+          <input id="location-new-area" name="location-new-area" maxlength="80" required disabled
+            aria-describedby="new-location-help">
+          <small class="help" id="new-location-help">This location will be added to the selected facility when you save.</small>
+        </div>
+        <p id="location-error" class="form-error" role="alert" hidden></p>
+        <div class="location-actions">
+          <button type="button" class="link-button" id="toggle-new-location" data-action="toggle-new-location"
+            aria-expanded="false" aria-controls="new-location-field">Add a location</button>
+          <button type="button" class="link-button" data-action="manage-facilities">Manage facilities</button>
+        </div>`
   }
 
-  const pickedLocation = data => ({ facilityId: data.get('location-facility'), area: data.get('location-area') })
+  function showLocationAddition(add, focus = false) {
+    const saved = dialog.querySelector('#location-area')
+    const input = dialog.querySelector('#location-new-area')
+    const toggle = dialog.querySelector('#toggle-new-location')
+    saved.closest('.field').hidden = add
+    saved.disabled = add
+    dialog.querySelector('#new-location-field').hidden = !add
+    input.disabled = !add
+    toggle.textContent = add ? 'Choose a saved location' : 'Add a location'
+    toggle.setAttribute('aria-expanded', String(add))
+    dialog.querySelector('#location-error').hidden = true
+    if (focus) (add ? input : saved).focus()
+  }
 
-  function requireLocation(latest, location) {
-    if (!location.area || !facilityById(latest.settings, location.facilityId)?.areas.includes(location.area)) {
-      throw new WorkspaceChanged()
+  function pickedLocation(data) {
+    const added = data.get('location-new-area')
+    const area = (added ?? data.get('location-area') ?? '').trim()
+    if (!area || area.length > 80) {
+      const error = dialog.querySelector('#location-error')
+      error.textContent = 'Enter or select a ward or area. Use up to 80 characters.'
+      error.hidden = false
+      return null
     }
+    return { facilityId: data.get('location-facility'), area, add: added !== null }
+  }
+
+  function resolveLocation(latest, request) {
+    const facility = facilityById(latest.settings, request.facilityId)
+    if (!facility) throw new WorkspaceChanged()
+    const existing = facility.areas.find(area => request.add ? sameLabel(area, request.area) : area === request.area)
+    if (!existing && !request.add) throw new WorkspaceChanged()
+    if (!existing) facility.areas.push(request.area)
+    return { facilityId: facility.id, area: existing ?? request.area }
   }
 
   function chooseLocation() {
     const session = state().round
     openDialog('Choose audit location', 'Select the facility and ward or area for this round.',
       locationFields(session, session.area), 'Set location', async data => {
-        const location = pickedLocation(data)
+        const request = pickedLocation(data)
+        if (!request) return
         if (await changeState(latest => {
           const active = inRound(latest, session.id)
           if (latest.observations.some(entry => entry.roundId === session.id)) throw new WorkspaceChanged()
-          requireLocation(latest, location)
-          Object.assign(active, location)
+          Object.assign(active, resolveLocation(latest, request))
         })) {
           dialog.close()
           render()
@@ -554,10 +660,11 @@
     const session = state().round
     openDialog('Start a new round', 'Choose the location for this round. Saved observations stay in Reports.',
       locationFields(session, session.area), 'Start new round', async data => {
-        const location = pickedLocation(data)
+        const request = pickedLocation(data)
+        if (!request) return
         if (await changeState(latest => {
           inRound(latest, session.id)
-          requireLocation(latest, location)
+          const location = resolveLocation(latest, request)
           latest.round = round(location.facilityId, location.area)
         })) {
           selectedRole = ''
@@ -584,16 +691,14 @@
       id: key(), roundId: session.id, role, kind, tags, check, outcome, date: localDate(),
     }
 
-    async function saveAt(location) {
+    async function saveAt(request) {
       const saved = await changeState(latest => {
         const active = inRound(latest, session.id)
         if (active.facilityId !== session.facilityId || active.area !== session.area
           || !latest.settings.roles.includes(role)
           || (check && !latest.settings.checks.includes(check))) throw new WorkspaceChanged()
-        if (!active.area) {
-          requireLocation(latest, location)
-          Object.assign(active, location)
-        }
+        const location = active.area ? { facilityId: active.facilityId, area: active.area } : resolveLocation(latest, request)
+        if (!active.area) Object.assign(active, location)
         latest.observations.push({ ...entry, ...location })
       })
       if (saved) {
@@ -605,12 +710,13 @@
     }
 
     if (session.area) {
-      await saveAt({ facilityId: session.facilityId, area: session.area })
+      await saveAt()
       return
     }
     openDialog('Choose audit location', `Set the ward or area to save this ${escape(role)} observation.`,
       locationFields(session, ''), 'Save observation', async data => {
-        if (await saveAt(pickedLocation(data))) dialog.close()
+        const request = pickedLocation(data)
+        if (request && await saveAt(request)) dialog.close()
       })
   }
 
@@ -693,14 +799,11 @@
         dialog.close()
         location.hash = 'settings'
         break
-      case 'preset-areas': {
-        const type = dialog.querySelector('#facility-type').value
-        const areas = dialog.querySelector('#facility-areas')
-        areas.value = facilityTypes[type].areas.join('\n')
-        areas.dataset.starter = type
-        areas.focus()
+      case 'toggle-suggestion': updateSuggestedLocations(value); break
+      case 'add-suggestions': updateSuggestedLocations(); break
+      case 'toggle-new-location':
+        showLocationAddition(trigger.getAttribute('aria-expanded') !== 'true', true)
         break
-      }
       case 'outcome': await recordOutcome(value); break
       case 'undo': await undoLast(); break
       case 'export': await exportReport(trigger); break
@@ -731,6 +834,10 @@
     }
   })
 
+  document.addEventListener('input', event => {
+    if (event.target.id === 'facility-areas') refreshLocationSuggestions()
+  })
+
   document.addEventListener('change', async event => {
     const { id, value } = event.target
     if (id === 'headcount-round') {
@@ -739,13 +846,11 @@
     } else if (id === 'location-facility') {
       const facility = facilityById(state().settings, value)
       dialog.querySelector('#location-area').innerHTML = options([['', 'Select a ward or area'], ...(facility?.areas ?? [])], '')
+      dialog.querySelector('#location-setting').textContent = facility ? settingLabel(facility) : ''
+      dialog.querySelector('#location-new-area').value = ''
+      showLocationAddition(false)
     } else if (id === 'facility-type') {
-      const areas = dialog.querySelector('#facility-areas')
-      const starter = areas.dataset.starter
-      if (starter && areas.value === facilityTypes[starter].areas.join('\n')) {
-        areas.value = facilityTypes[value].areas.join('\n')
-        areas.dataset.starter = value
-      }
+      refreshLocationSuggestions()
     } else if (page() === 'reports' && Object.hasOwn(filters, id)) {
       filters[id] = value
       if (id === 'facility') filters.area = ''

@@ -197,10 +197,21 @@ tbody th { text-align: left; }
 .form-error { color: #8d3038; font-size: 13px; margin-top: 6px; }
 
 dialog { width: min(440px, calc(100% - 28px)); padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 14px 60px #29213943; color: var(--ink); }
+dialog:has(#facility-type) { width: min(600px, calc(100% - 28px)); max-height: calc(100dvh - 28px); }
 dialog::backdrop { background: #2119316b; }
 dialog h2 { font-size: 22px; line-height: 1.2; letter-spacing: -.04em; }
 dialog p { margin: 7px 0 13px; color: var(--muted); font-size: 14px; }
 dialog .field { margin-bottom: 10px; }
+.facility-suggestions { margin: 0 0 12px; padding: 10px; border: 1px solid var(--border); border-radius: 9px; background: #fbfafd; }
+.suggestion-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 10px; margin-bottom: 6px; }
+.suggestion-heading h3 { font-size: 13px; }
+.suggestion-heading .link-button, .location-actions .link-button { font-size: 12px; }
+.suggestion-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+.suggestion-chip { min-height: 38px; padding: 6px 8px; gap: 5px; white-space: normal; text-align: left; }
+.suggestion-chip svg { width: 14px; height: 14px; }
+.suggestion-chip[aria-pressed="true"] { border-color: #bcabe8; background: var(--lavender); color: var(--purple-dark); }
+dialog .location-setting { margin: -4px 0 10px; overflow-wrap: anywhere; font-size: 12px; }
+.location-actions { display: flex; flex-wrap: wrap; gap: 1px 14px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .toast { position: fixed; z-index: 5; right: 19px; bottom: 16px; pointer-events: none; max-width: min(450px, calc(100vw - 38px)); padding: 9px 13px; border: 1px solid #353149; border-radius: 9px; background: #292538; color: #fff; font-size: 13px; box-shadow: 0 3px 14px #1411222b; }
 .toast:empty { visibility: hidden; }
@@ -255,6 +266,9 @@ dialog .field { margin-bottom: 10px; }
   .round-count strong { font-size: 23px; }
   .round-count span { font-size: 10px; }
   .location-button { min-height: 44px; }
+  .suggestion-chip, .location-actions .link-button { min-height: 44px; }
+  .suggestion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .suggestion-chip { justify-content: flex-start; overflow-wrap: anywhere; }
   .audit-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "capture" "activity"; gap: 10px; }
   .role-picker { position: sticky; top: 0; z-index: 1; padding: 4px 0; background: var(--paper); }
   .role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 154px; padding: 2px; overflow-y: auto; }
