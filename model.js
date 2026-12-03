@@ -117,7 +117,25 @@
   }
 
   function setup() {
-    return { version: 3, settings: structuredClone(defaults), round: round(), observations: [], headcounts: [] }
+    return { version: 4, settings: structuredClone(defaults), round: round(), observations: [], headcounts: [] }
+  }
+
+  const areaKey = (facilityId, area) => JSON.stringify([facilityId, area])
+  const areaLabel = (area, facilityName) => facilityName ? `${area} · ${facilityName}` : area
+  const roundLocationKey = ({ roundId, facilityId, area }) => JSON.stringify([roundId, facilityId, area])
+
+  function restoreHeadcounts(observations, headcounts) {
+    const locations = new Map()
+    for (const entry of observations) {
+      const prior = locations.get(entry.roundId)
+      if (prior === undefined) locations.set(entry.roundId, entry)
+      else if (prior && roundLocationKey(prior) !== roundLocationKey(entry)) locations.set(entry.roundId, null)
+    }
+    // Older counts belong to the round's only recorded location.
+    return headcounts.flatMap(item => {
+      const entry = locations.get(item.roundId)
+      return entry ? [{ ...item, facilityId: entry.facilityId, area: entry.area }] : []
+    })
   }
 
   function restoreWorkspace(data) {
@@ -125,17 +143,22 @@
     const settings = Array.isArray(data.settings.otherRoles)
       ? data.settings : { ...data.settings, otherRoles: [...defaults.otherRoles] }
     if (Array.isArray(data.settings.facilities) && data.settings.facilities.length) {
-      if (data.version === 3 && Array.isArray(data.headcounts)) return { ...data, settings }
+      if (Array.isArray(data.headcounts)) {
+        if (data.version === 4) return { ...data, settings }
+        if (data.version === 3) return {
+          ...data, version: 4, settings, headcounts: restoreHeadcounts(data.observations, data.headcounts),
+        }
+      }
       if (data.version === 2) {
         const { id, facilityId, area } = data.round
-        return { ...data, version: 3, settings, round: { id, facilityId, area }, headcounts: [] }
+        return { ...data, version: 4, settings, round: { id, facilityId, area }, headcounts: [] }
       }
     }
     if (data.version !== 1 || !Array.isArray(data.settings.areas)) throw new Error('Unsupported workspace version')
 
     const { areas, roles, otherRoles, checks, minimum } = settings
     return {
-      version: 3,
+      version: 4,
       settings: { roles, otherRoles, checks, minimum, facilities: [{ ...defaults.facilities[0], areas }] },
       round: { id: data.round.id, facilityId: defaultFacilityId, area: data.round.area },
       observations: data.observations.map(record => ({ ...record, facilityId: defaultFacilityId })),
@@ -143,15 +166,17 @@
     }
   }
 
-  const headcountKey = (roundId, kind, role = '') => JSON.stringify([roundId, kind, role])
+  const headcountKey = ({ roundId, facilityId, area, kind, role }) =>
+    JSON.stringify([roundId, facilityId, area, kind, role])
 
   function assessedScopes(records) {
     const scopes = new Map()
-    for (const { roundId, kind, role, outcome } of records) {
+    for (const { roundId, facilityId, area, kind, role, outcome } of records) {
       if (outcome === 'unclear') continue
-      for (const scope of ['', role]) {
-        const id = headcountKey(roundId, kind, scope)
-        if (!scopes.has(id)) scopes.set(id, { id, roundId, kind, role: scope, total: 0 })
+      for (const scopeRole of ['', role]) {
+        const scope = { roundId, facilityId, area, kind, role: scopeRole }
+        const id = headcountKey(scope)
+        if (!scopes.has(id)) scopes.set(id, { ...scope, id, total: 0 })
         scopes.get(id).total++
       }
     }
@@ -159,15 +184,16 @@
   }
 
   function evidence(records, totals, confirmed) {
-    const byRound = new Map()
-    for (const { roundId, personId } of records) {
-      if (!personId) continue
-      if (!byRound.has(roundId)) byRound.set(roundId, new Set())
-      byRound.get(roundId).add(personId)
+    const byLocation = new Map()
+    for (const record of records) {
+      if (!record.personId) continue
+      const location = roundLocationKey(record)
+      if (!byLocation.has(location)) byLocation.set(location, new Set())
+      byLocation.get(location).add(record.personId)
     }
     let distinct = 0
-    for (const people of byRound.values()) distinct = Math.max(distinct, people.size)
-    // A tally is scoped to one round and measure, optionally to a role.
+    for (const people of byLocation.values()) distinct = Math.max(distinct, people.size)
+    // A tally covers one location, round, and measure, optionally one role.
     // It only verifies groups containing that entire scope.
     for (const { id, total } of assessedScopes(records).values()) {
       const people = confirmed.get(id)
@@ -177,9 +203,6 @@
     }
     return distinct
   }
-
-  const areaKey = (facilityId, area) => JSON.stringify([facilityId, area])
-  const areaLabel = (area, facilityName) => facilityName ? `${area} · ${facilityName}` : area
 
   function groupValues(record, dimension) {
     if (dimension === 'moment') {
@@ -195,7 +218,7 @@
     const { minimum, facilities } = settings
     const facilityNames = new Map(facilities.map(({ id, name }) => [id, name]))
     const totals = assessedScopes(observations)
-    const confirmed = new Map(headcounts.map(item => [headcountKey(item.roundId, item.kind, item.role), item.people]))
+    const confirmed = new Map(headcounts.map(item => [headcountKey(item), item.people]))
     const groups = new Map()
     for (const record of observations) {
       if (record.kind !== filters.metric || record.outcome === 'unclear') continue
@@ -262,8 +285,9 @@
         state.observations.push(makeRecord(session, role, 'precautions', [type], personNumber % 5 === 1 ? 'missed' : 'met', day, state.settings.checks[0]))
       }
       for (const kind of Object.keys(metrics)) {
-        state.headcounts.push({ roundId: session.id, kind, role: '', people: size })
-        for (const [role, people] of peopleByRole) state.headcounts.push({ roundId: session.id, kind, role, people })
+        const scope = { roundId: session.id, facilityId, area, kind }
+        state.headcounts.push({ ...scope, role: '', people: size })
+        for (const [role, people] of peopleByRole) state.headcounts.push({ ...scope, role, people })
       }
     }
     state.round = round(hospital.id, icu)
@@ -276,6 +300,6 @@
 
   globalThis.RoundsModel = {
     moments, precautions, outcomes, dimensions, metrics, facilityGroups, facilityTypes, localDate, key, round, setup,
-    restoreWorkspace, areaKey, areaLabel, headcountKey, assessedScopes, report, example,
+    restoreWorkspace, areaKey, areaLabel, roundLocationKey, headcountKey, assessedScopes, report, example,
   }
 })()

@@ -3,7 +3,7 @@
 
   const {
     moments, precautions, outcomes, dimensions, metrics, facilityGroups, facilityTypes, localDate, key, round,
-    setup, restoreWorkspace, areaKey, areaLabel, headcountKey, assessedScopes, report, example,
+    setup, restoreWorkspace, areaKey, areaLabel, roundLocationKey, headcountKey, assessedScopes, report, example,
   } = RoundsModel
   const storageKey = `rounds-audit.v1:${new URL('.', location.href).pathname}`
   const main = document.querySelector('main')
@@ -141,6 +141,14 @@
     return latest.round
   }
 
+  const sameLocation = (a, b) => a.facilityId === b.facilityId && a.area === b.area
+
+  function atLocation(latest, session) {
+    const active = inRound(latest, session.id)
+    if (!sameLocation(active, session)) throw new WorkspaceChanged()
+    return active
+  }
+
   function selectField(id, label, entries, value, placeholder, required = false) {
     const choices = placeholder ? [['', placeholder], ...entries] : entries
     return `<div class="field"><label for="${id}">${label}</label><select id="${id}" name="${id}"${required ? ' required' : ''}>${options(choices, value)}</select></div>`
@@ -187,6 +195,26 @@
     </div>`
   }
 
+  function auditLocation(session) {
+    const facility = facilityById(state().settings, session.facilityId)
+    const areas = session.area && !facility.areas.includes(session.area)
+      ? [...facility.areas, session.area] : facility.areas
+    const unavailable = storageError && !demo
+    return `<div class="audit-location">
+      <div class="field">
+        <div class="audit-location-heading">
+          <label for="audit-area">Ward or area</label>
+          <span id="audit-facility">${escape(facility.name)}</span>
+        </div>
+        <select id="audit-area" aria-describedby="audit-facility"${disabled(unavailable)}>
+          <option value="" disabled${session.area ? '' : ' selected'}>Choose a ward or area</option>
+          ${options(areas, session.area)}
+        </select>
+      </div>
+      ${button('location', 'Location options', 'building', { className: 'location-button', extra: disabled(unavailable) })}
+    </div>`
+  }
+
   function capture(session) {
     const draft = draftFor()
     const hygiene = mode === 'hygiene'
@@ -206,7 +234,10 @@
         <div class="capture-head">
           ${cardTitle('clipboard', 'Record an observation')}
         </div>
-        ${rolePicker()}
+        <div class="audit-controls">
+          ${auditLocation(session)}
+          ${rolePicker()}
+        </div>
         <div class="segment" role="group" aria-label="Observation type">
           <button type="button" data-action="mode" data-value="hygiene" id="mode-hygiene" aria-pressed="${hygiene}">${icon('droplet')} Hand hygiene</button>
           <button type="button" data-action="mode" data-value="precautions" id="mode-precautions" aria-pressed="${!hygiene}">${icon('shield')} Precautions</button>
@@ -233,14 +264,17 @@
     return `
       <section class="card side-panel activity" aria-label="Recent round activity">
         <div class="panel-header">
-          ${cardTitle('history', 'Recent activity')}
+          ${cardTitle('history', 'Recent activity', `<span class="round-count"><strong>${entries.length}</strong> logged this round</span>`)}
           ${entries.length ? `<button type="button" class="link-button undo" id="undo" data-action="undo"${disabled(storageError && !demo)}>${icon('undo')} Undo last</button>` : ''}
         </div>
         ${entries.length ? `<ul class="activity-list">${entries.slice(-3).reverse().map(entry => {
           const symbol = entry.outcome === 'missed' ? 'cross' : entry.outcome === 'unclear' ? 'help' : 'check'
           const detail = entry.kind === 'hygiene' ? `Moment ${entry.tags.join(' + ')}` : entry.check
+          const facility = facilityById(state().settings, entry.facilityId)
+          const location = areaLabel(entry.area, state().settings.facilities.length > 1 ? facility?.name : '')
           return `<li><span class="event-dot ${entry.outcome}">${icon(symbol)}</span>
-            <div><strong>${escape(entry.role)} · ${outcomes[entry.outcome]}</strong><small>${escape(detail)}</small></div></li>`
+            <div><strong>${escape(entry.role)} · ${outcomes[entry.outcome]}</strong>
+            <small>${escape(detail)} · ${escape(location)}</small></div></li>`
         }).join('')}</ul>` : '<div class="empty">New observations appear here.</div>'}
         ${entries.some(entry => entry.outcome !== 'unclear') ? `
           <div class="headcount-shortcut">${button('headcounts', 'Confirm headcounts', 'people', { extra: disabled(storageError && !demo) })}</div>` : ''}
@@ -248,25 +282,11 @@
   }
 
   function audit() {
-    const { round: session, settings, observations } = state()
+    const { round: session, observations } = state()
     const entries = observations.filter(entry => entry.roundId === session.id)
-    const facility = facilityById(settings, session.facilityId)
     return `
       ${pageHead('Live audit', 'Record hand hygiene and transmission-based precautions as you observe.',
         button('new-round', 'New round', 'plus', { extra: disabled((storageError && !demo) || !session.area) }))}
-      <div class="round-card">
-        <div class="round-context">
-          <span class="round-icon">${icon('building')}</span>
-          <div class="round-field">
-            <span class="round-label">Audit location</span>
-            <span class="round-facility">${escape(facility.name)}</span>
-            ${entries.length ? `<div class="round-area">${escape(session.area)}</div>`
-              : button('location', session.area ? escape(session.area) + ' · Change' : 'Choose ward or area', 'building',
-                { className: 'location-button', extra: disabled(storageError && !demo) })}
-          </div>
-        </div>
-        <div class="round-count"><strong>${entries.length}</strong><span>Logged this round</span></div>
-      </div>
       <div class="audit-grid">
         ${capture(session)}
         ${activity(entries)}
@@ -323,7 +343,7 @@
         <div class="section-head"><h2 id="report-title">${metrics[filters.metric]} by ${dimensions[filters.group].toLowerCase()}</h2>
         <p>Group results are intended for quality improvement.</p></div>
         <p class="notice${hidden ? ' warning' : ''}">${icon(hidden ? 'shield' : 'info')}<span>
-          ${hidden ? '<strong>Results hidden where headcount is insufficient.</strong> ' : ''}Each group needs at least <strong>${minimum} distinct people with assessed opportunities in one round</strong>. For role-only audits, confirm the headcount for the round.
+          ${hidden ? '<strong>Results hidden where headcount is insufficient.</strong> ' : ''}Each group needs at least <strong>${minimum} distinct people with assessed opportunities at one location in one round</strong>. Confirm headcounts for each audited location.
         </span></p>
         ${rows.length ? `
           <div class="table-scroll" tabindex="0" role="region" aria-label="Audit results">
@@ -338,7 +358,7 @@
               </tr>`).join('')}</tbody>
             </table>
           </div>
-          <p class="report-legend">The people column shows a verified lower bound from one round. A headcount applies when the group contains all assessed observations it covers. ${['moment', 'precaution'].includes(filters.group)
+          <p class="report-legend">The people column shows the largest verified headcount from one location in a round. A headcount applies when the group contains all assessed observations it covers. ${['moment', 'precaution'].includes(filters.group)
             ? 'One opportunity can qualify for multiple rows. '
             : ''}Rates use assessed opportunities only.</p>`
           : `<div class="report-empty"><div class="empty"><strong>No results to display</strong>${invalid ? 'Adjust the report date range.' : 'Log an observation or adjust the report filters.'}</div></div>`}
@@ -597,43 +617,52 @@
     return { facilityId: facility.id, area: existing ?? request.area }
   }
 
+  async function setAuditLocation(session, request) {
+    const before = { ...session }
+    const saved = await changeState(latest => {
+      Object.assign(atLocation(latest, before), resolveLocation(latest, request))
+    })
+    if (saved) {
+      if (before.area && !sameLocation(before, state().round)) drafts.clear()
+      render()
+    }
+    return saved
+  }
+
   function chooseLocation() {
-    const session = state().round
-    openDialog('Choose audit location', 'Select the facility and ward or area for this round.',
+    const session = { ...state().round }
+    openDialog('Choose audit location', 'Select where to log your next observation.',
       locationFields(session, session.area), 'Set location', async data => {
         const request = pickedLocation(data)
-        if (!request) return
-        if (await changeState(latest => {
-          const active = inRound(latest, session.id)
-          if (latest.observations.some(entry => entry.roundId === session.id)) throw new WorkspaceChanged()
-          Object.assign(active, resolveLocation(latest, request))
-        })) {
+        if (request && await setAuditLocation(session, request)) {
           dialog.close()
-          render()
-          notify('Audit location set.')
+          notify(`Audit location set to ${state().round.area}.`)
         }
       })
   }
 
-  const assessedInRound = (observations, roundId) =>
-    observations.filter(entry => entry.roundId === roundId && entry.outcome !== 'unclear')
-
-  function editHeadcounts(requestedId = state().round.id) {
-    const { settings, observations, headcounts } = state()
+  function editHeadcounts(requestedLocation) {
+    const { round: session, settings, observations, headcounts } = state()
     const rounds = new Map()
+    const locations = new Map()
     for (const item of observations) {
-      if (item.outcome !== 'unclear' && !rounds.has(item.roundId)) rounds.set(item.roundId, item)
+      if (item.outcome === 'unclear') continue
+      if (!rounds.has(item.roundId)) rounds.set(item.roundId, rounds.size + 1)
+      const id = roundLocationKey(item)
+      if (!locations.has(id)) locations.set(id, [])
+      locations.get(id).push(item)
     }
-    if (!rounds.size) return
-    const choices = [...rounds.values()].map((entry, index) => {
+    if (!locations.size) return
+    const choices = [...locations].map(([id, [entry]]) => {
       const facility = facilityById(settings, entry.facilityId)
-      return [entry.roundId, `Round ${index + 1} · ${entry.date} · ${areaLabel(entry.area, facility?.name)}`]
+      return [id, `Round ${rounds.get(entry.roundId)} · ${entry.date} · ${areaLabel(entry.area, facility?.name)}`]
     }).reverse()
-    const roundId = rounds.has(requestedId) ? requestedId : choices[0][0]
-    const records = assessedInRound(observations, roundId)
-    const originalIds = JSON.stringify(records.map(entry => entry.id))
+    const preferred = requestedLocation ?? roundLocationKey({ ...session, roundId: session.id })
+    const selected = locations.has(preferred) ? preferred : choices[0][0]
+    const records = locations.get(selected)
+    const originalIds = records.map(entry => entry.id)
     const scopes = [...assessedScopes(records).values()].map((scope, index) => ({ ...scope, field: `headcount-${index}` }))
-    const confirmed = new Map(headcounts.map(item => [headcountKey(item.roundId, item.kind, item.role), item.people]))
+    const confirmed = new Map(headcounts.map(item => [headcountKey(item), item.people]))
     const field = scope => `<div class="headcount-field">
       <label for="${scope.field}">${escape(scope.role || 'All roles')}<small>${scope.total} assessed</small></label>
       <input id="${scope.field}" name="${scope.field}" type="number" min="1" max="${scope.total}" step="1"
@@ -652,11 +681,11 @@
       </fieldset>`
     }).join('')
 
-    openDialog('Confirm headcounts', 'Count distinct people with assessed observations for each measure. Leave uncertain counts blank.',
-      selectField('headcount-round', 'Round', choices, roundId) + sections
+    openDialog('Confirm headcounts', 'Count distinct people assessed at the selected location for each measure. Leave uncertain counts blank.',
+      selectField('headcount-location', 'Round and location', choices, selected) + sections
       + '<p id="headcount-error" class="form-error" role="alert" hidden></p>', 'Save headcounts', async data => {
-        const entered = scopes.filter(scope => data.get(scope.field) !== '').map(scope => ({
-          roundId, kind: scope.kind, role: scope.role, people: Number(data.get(scope.field)), total: scope.total,
+        const entered = scopes.filter(scope => data.get(scope.field) !== '').map(({ id, field, ...scope }) => ({
+          ...scope, people: Number(data.get(field)),
         }))
         const overall = new Map(entered.filter(item => !item.role).map(item => [item.kind, item.people]))
         const invalid = entered.some(item => !Number.isInteger(item.people) || item.people < 1 || item.people > item.total)
@@ -669,9 +698,10 @@
           return
         }
         if (await changeState(latest => {
-          const ids = assessedInRound(latest.observations, roundId).map(entry => entry.id)
-          if (JSON.stringify(ids) !== originalIds) throw new WorkspaceChanged()
-          latest.headcounts = latest.headcounts.filter(item => item.roundId !== roundId)
+          const ids = latest.observations.filter(entry => entry.outcome !== 'unclear' && roundLocationKey(entry) === selected)
+            .map(entry => entry.id)
+          if (ids.length !== originalIds.length || ids.some((id, index) => id !== originalIds[index])) throw new WorkspaceChanged()
+          latest.headcounts = latest.headcounts.filter(item => roundLocationKey(item) !== selected)
           latest.headcounts.push(...entered.map(({ total, ...item }) => item))
         })) {
           dialog.close()
@@ -688,7 +718,7 @@
         const request = pickedLocation(data)
         if (!request) return
         if (await changeState(latest => {
-          inRound(latest, session.id)
+          atLocation(latest, session)
           const location = resolveLocation(latest, request)
           latest.round = round(location.facilityId, location.area)
         })) {
@@ -720,9 +750,8 @@
 
     async function saveAt(request) {
       const saved = await changeState(latest => {
-        const active = inRound(latest, session.id)
-        if (active.facilityId !== session.facilityId || active.area !== session.area
-          || !roleAvailable(latest.settings, category, role)
+        const active = atLocation(latest, session)
+        if (!roleAvailable(latest.settings, category, role)
           || (check && !latest.settings.checks.includes(check))) throw new WorkspaceChanged()
         const location = active.area ? { facilityId: active.facilityId, area: active.area } : resolveLocation(latest, request)
         if (!active.area) Object.assign(active, location)
@@ -758,11 +787,17 @@
       latest.observations = latest.observations.filter(entry => entry.id !== last.id)
       if (last.outcome !== 'unclear') {
         const before = latest.headcounts.length
-        latest.headcounts = latest.headcounts.filter(item => item.roundId !== last.roundId
+        const location = roundLocationKey(last)
+        latest.headcounts = latest.headcounts.filter(item => roundLocationKey(item) !== location
           || item.kind !== last.kind || (item.role && item.role !== last.role))
         clearedHeadcounts = latest.headcounts.length < before
       }
     })) {
+      if (!sameLocation(last, state().round)) {
+        render()
+        notify(`Observation in ${last.area} undone.${clearedHeadcounts ? ' Confirm that location’s headcounts again.' : ''}`)
+        return
+      }
       const { settings } = state()
       selectedRole = settings.roles.includes(last.role) ? last.role
         : otherRoleChoices(settings).includes(last.role) ? settings.roles.find(isOtherRole) ?? '' : ''
@@ -869,13 +904,16 @@
 
   document.addEventListener('change', async event => {
     const { id, value } = event.target
-    if (id === 'other-role') {
+    if (id === 'audit-area') {
+      const session = state().round
+      if (!value || busy || !await setAuditLocation(session, { facilityId: session.facilityId, area: value, add: false })) render()
+    } else if (id === 'other-role') {
       selectedOtherRole = value
       carryUnassignedDraft()
       render()
-    } else if (id === 'headcount-round') {
+    } else if (id === 'headcount-location') {
       editHeadcounts(value)
-      dialog.querySelector('#headcount-round')?.focus()
+      dialog.querySelector('#headcount-location')?.focus()
     } else if (id === 'location-facility') {
       const facility = facilityById(state().settings, value)
       dialog.querySelector('#location-area').innerHTML = options([['', 'Select a ward or area'], ...(facility?.areas ?? [])], '')
@@ -934,8 +972,10 @@
   })
   window.addEventListener('storage', event => {
     if (event.key !== null && event.key !== storageKey) return
+    const previous = live.round
     live = openLive()
     if (!demo) {
+      if (previous.id !== live.round.id || (previous.area && !sameLocation(previous, live.round))) drafts.clear()
       for (const draft of drafts.values()) if (!live.settings.checks.includes(draft.check)) draft.check = ''
       render()
     }

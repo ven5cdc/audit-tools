@@ -70,8 +70,8 @@
     const header = [
       row(1, [`Rounds Audit | ${metrics[filters.metric]}${demo ? ' | EXAMPLE DATA' : ''}`], 1),
       row(2, [`Facility: ${filters.facilityLabel || 'All facilities'}  |  Ward or area: ${filters.locationLabel || 'All wards and areas'}`]),
-      row(3, [`Minimum: ${minimum} people with assessed opportunities in a single round per group.`]),
-      row(4, ['People shown is a verified lower bound from one round. Rate = successful actions ÷ assessed opportunities.']),
+      row(3, [`Minimum: ${minimum} people with assessed opportunities at one location in a round per group.`]),
+      row(4, ['People shown is the largest verified headcount from one location in a round. Rate = successful actions ÷ assessed opportunities.']),
       row(5, [['moment', 'precaution'].includes(filters.group)
         ? 'An opportunity can appear in multiple rows. Do not sum those rows.'
         : 'Use these results for group-level quality improvement.']),

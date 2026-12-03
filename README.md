@@ -13,10 +13,10 @@ The site is static and uses relative paths. It needs no build, login, database, 
 ## Run a round
 
 1. In **Settings**, add or edit a facility profile and choose its care setting. Tap relevant location suggestions, add all suggestions, or enter the facility’s own ward or area names one per line. Choose **Other or custom** to name a setting yourself. Review staff roles, posted precaution checks, and the reporting minimum.
-2. In **Live audit**, choose a staff role. The role stays selected until you tap another one. Choose the facility and ward or area once for the round. Use **Add a location** in the picker to save a new ward or area to the chosen facility. If the location is still blank, the first outcome tap opens the location picker and saves the observation after you confirm.
+2. In **Live audit**, select **Ward or area** above the role buttons to switch to a saved location during the round. Open **Location options** to change facilities or add a location. The selected staff role stays active as you move. If the location is blank, the first outcome tap opens the location picker and saves the observation after you confirm.
 3. For **Hand hygiene**, select every moment that applies to a single observed opportunity, then choose **Hand rub**, **Soap & water**, or **Missed**. When moments coincide, one action is counted overall and is represented in each applicable moment row. Record opportunities only when the outcome can be observed.
-4. For **Precautions**, select the posted type or types and the requirement you observed. Choose **Met**, **Missed**, or **Unable to assess**. The type and requirement stay selected for that person so repeated checks take one tap. Score checks against your facility’s policy.
-5. Use **Undo last** to correct the most recent observation. Start a **New round** when you move to a new area or start a new observation period.
+4. For **Precautions**, select the posted type or types and the requirement you observed. Choose **Met**, **Missed**, or **Unable to assess**. The type and requirement stay selected for that role at the current location so repeated checks take one tap. Score checks against your facility’s policy.
+5. Use **Undo last** to remove the most recent observation in the round. Start a **New round** when you begin a separate observation period.
 
 Moments 1–5 follow WHO. **Moment 6 · After glove removal** tracks an additional hand hygiene indication. If glove removal and another moment share one hand hygiene opportunity, select both and log the outcome once.
 
@@ -28,7 +28,7 @@ Care setting choices draw on [CMS provider categories](https://www.cms.gov/train
 
 Choose a measure and group the table by ward or area, facility, role, hand hygiene moment, precaution type, or precaution check. Filter by facility, ward or area, and observation date. Reports keep identical ward names at different facilities separate. **Export Excel** downloads the current table as a filterable `.xlsx` file with its filter choices and reporting minimum.
 
-The default reporting minimum is five distinct people in a single round. For role-only observations, use **Confirm headcounts** to enter the distinct people with assessed opportunities in that round. Enter separate hand hygiene and precaution counts. You can also enter counts by role. Leave uncertain counts blank. A tally applies when the report group contains all the assessments it covers. **Unable to assess** entries are excluded from the headcount and rate. Groups that lack evidence for the minimum omit counts and rates in the table and workbook. Rows grouped by hand hygiene moment or precaution type may overlap.
+The default reporting minimum is five distinct people at one location in a round. Use **Confirm headcounts** to enter the distinct people with assessed opportunities for each audited location. Enter separate hand hygiene and precaution counts. You can also enter counts by role. Leave uncertain counts blank. A tally applies when the report group contains all the assessments it covers. Reports show the largest verified headcount for groups spanning multiple locations to avoid counting the same person twice. **Unable to assess** entries are excluded from the headcount and rate. Groups that lack evidence for the minimum omit counts and rates in the table and workbook. Rows grouped by hand hygiene moment or precaution type may overlap.
 
 ## Data storage
 

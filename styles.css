@@ -76,23 +76,8 @@ main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 4
 .button.primary:hover:enabled { background: var(--purple-dark); }
 .button:disabled { background: #f1eff3; color: #686372; border-color: #e8e5ec; box-shadow: none; }
 
-.round-card { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 19px; padding: 17px 22px; border: 1px solid #dfd6f7; border-radius: var(--radius); background: #eee9fb; }
-.round-card::after { position: absolute; z-index: -1; content: ''; right: 17%; top: 49%; width: 124px; height: 124px; border-radius: 50%; border: 1px solid #d3c6f0; box-shadow: 0 0 0 15px #ede7fb, 0 0 0 16px #ded3f6, 0 0 0 34px #eee8fb, 0 0 0 35px #e1d8f7, 0 0 0 54px #eee9fb, 0 0 0 55px #e3daf7; transform: translateY(-50%); }
-.round-context { display: flex; align-items: center; gap: 13px; flex: 1; min-width: 0; }
-.round-icon, .card-icon { display: grid; flex: none; place-items: center; width: 39px; height: 39px; border-radius: 11px; color: var(--purple-dark); background: var(--lavender); }
-.round-icon { width: 46px; height: 46px; background: #fff9; }
-.round-icon svg { width: 23px; height: 23px; }
-.round-field { min-width: 0; }
+.card-icon { display: grid; flex: none; place-items: center; width: 39px; height: 39px; border-radius: 11px; color: var(--purple-dark); background: var(--lavender); }
 .field label, .field > span:first-child { display: block; margin-bottom: 5px; color: #444452; font-size: 12px; font-weight: 700; }
-.round-label { display: block; color: var(--purple-dark); font-size: 12px; font-weight: 750; }
-.round-facility, .round-area { display: block; overflow-wrap: anywhere; }
-.round-facility { margin-top: 2px; font-size: 14px; font-weight: 750; }
-.round-area { font-size: 13px; color: #55477a; }
-.location-button { min-height: 40px; margin-top: 5px; white-space: normal; text-align: left; }
-.location-button svg { display: none; }
-.round-count { flex: none; min-width: 101px; padding: 0 6px 1px 14px; border-left: 1px solid #d7c9ef; }
-.round-count strong { display: block; color: #3f2c79; font-size: 30px; letter-spacing: -.055em; line-height: 1.15; }
-.round-count span { color: #55477a; font-size: 12px; font-weight: 650; }
 
 .audit-grid { display: grid; align-items: start; grid-template-columns: minmax(0, 1.75fr) minmax(260px, 1fr); grid-template-areas: "capture activity"; gap: 16px 18px; }
 .activity { grid-area: activity; }
@@ -102,7 +87,12 @@ main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 4
 .card-title p, .section-head p { margin-top: 4px; color: var(--muted); font-size: 12px; }
 .capture { grid-area: capture; padding: 17px; }
 .capture-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 14px; }
-.role-picker { margin-bottom: 11px; }
+.audit-controls { margin-bottom: 11px; }
+.audit-location { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-bottom: 10px; padding: 8px; border: 1px solid #dfd6f7; border-radius: 10px; background: #f6f2ff; }
+.audit-location-heading { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.audit-location-heading label { flex: none; margin: 0; color: var(--purple-dark); }
+.audit-location-heading span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #55477a; font-size: 12px; }
+.audit-location select { text-overflow: ellipsis; }
 .role-picker h3 { margin-bottom: 5px; font-size: 13px; }
 .role-grid { display: flex; flex-wrap: wrap; gap: 6px; }
 .role-chip { min-width: 0; min-height: 38px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--ink); background: var(--paper); font-size: 12px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
@@ -260,18 +250,14 @@ dialog .location-setting { margin: -4px 0 10px; overflow-wrap: anywhere; font-si
   .page-head { align-items: flex-start; gap: 9px; }
   .page-head p { font-size: 13px; }
   .page-head .button { min-height: 37px; padding: 7px; font-size: 12px; }
-  .round-card { padding: 12px; gap: 9px; margin-bottom: 11px; }
-  .round-icon { width: 34px; height: 34px; }
-  .round-context { gap: 7px; }
-  .round-count { min-width: 66px; padding-left: 8px; }
-  .round-count strong { font-size: 23px; }
-  .round-count span { font-size: 10px; }
-  .location-button { min-height: 44px; }
+  .audit-location select, .location-button { min-height: 44px; }
+  .location-button { padding-inline: 8px; }
+  .location-button svg { display: none; }
   .suggestion-chip, .location-actions .link-button { min-height: 44px; }
   .suggestion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .suggestion-chip { justify-content: flex-start; overflow-wrap: anywhere; }
   .audit-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "capture" "activity"; gap: 10px; }
-  .role-picker { position: sticky; top: 0; z-index: 1; padding: 4px 0; background: var(--paper); }
+  .audit-controls { position: sticky; top: 0; z-index: 1; padding: 4px 0; background: var(--paper); }
   .role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 154px; padding: 2px; overflow-y: auto; }
   .role-chip { min-height: 44px; padding-inline: 4px; }
   .choice { min-height: 48px; gap: 6px; padding: 6px; font-size: 12px; }
@@ -286,7 +272,6 @@ dialog .location-setting { margin: -4px 0 10px; overflow-wrap: anywhere; font-si
 }
 
 @media (max-width: 360px) {
-  .round-icon { display: none; }
   .capture-head .card-icon { display: none; }
   .type-list { grid-template-columns: 1fr 1fr; }
 }
