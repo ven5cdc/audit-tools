@@ -1,4 +1,4 @@
-# Rounds Audit
+# Audit Tools
 
 Rounds Audit is a browser-based observation tool for hand hygiene and transmission-based precautions. Open the [Audit Tools home page](index.html) and choose [Hand hygiene audit](hand-hygiene-audit.html) to get started. **Try example data** opens a separate practice workspace that resets when you leave it.
 
@@ -33,3 +33,7 @@ The default reporting minimum is five people. This is a configurable product def
 Live observations and settings are stored in the current browser profile for the current site URL. The app collects role, service line, area, observation date, audit selections, and temporary person keys. It collects no names, patient identifiers, room numbers, or free-text observation notes. The Excel export contains aggregate rows only. GitHub Pages serves the app files and receives no observation records.
 
 Each browser profile has its own dataset. Export reports you need to keep before clearing site data or changing browsers or hosting URLs. Excel exports cannot be imported as source observations. Review intended report audiences and overlapping filters before sharing results, since small-group suppression cannot remove what readers may infer from other reports or outside knowledge.
+
+## Case Tracker
+
+Open the [Case Tracker](case-tracker.html) and select **Upload CSV** to view patient movement timelines, overlapping stays, and shared locations. The tracker processes the file in the browser and keeps transmission notes in that browser profile. Download a timeline PNG, CSV tables, or a standalone HTML copy. The HTML copy contains all imported rows and notes for those patients.
