@@ -3,7 +3,7 @@
 
   const {
     moments, precautions, outcomes, dimensions, metrics, facilityTypes, localDate, key, round,
-    setup, restoreWorkspace, areaKey, areaLabel, report, example,
+    setup, restoreWorkspace, areaKey, areaLabel, headcountKey, assessedScopes, report, example,
   } = RoundsModel
   const storageKey = `rounds-audit.v1:${new URL('.', location.href).pathname}`
   const main = document.querySelector('main')
@@ -22,7 +22,6 @@
     building: '<path d="M4 21h16M6 21V7l6-3 6 3v14m-8 0v-5h4v5m-2-13v4m-2-2h4"/>',
     clipboard: '<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="white"/><path d="m9 14 2 2 4-4"/>',
     people: '<circle cx="9" cy="8" r="3"/><path d="M3 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m5 8v-2a4 4 0 0 0-3-4"/>',
-    person: '<circle cx="12" cy="7" r="3"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
     history: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
     droplet: '<path d="M12 3c-3 4-6 7-6 11a6 6 0 1 0 12 0c0-4-3-7-6-11zM9 14a3 3 0 0 0 2 3"/>',
     wash: '<path d="M5 13h14m-12 0v-3a2 2 0 0 1 2-2h5m-3 0V5h5v3m-3 8v2m4-2v2m-8-2v2"/>',
@@ -66,7 +65,7 @@
   let demo = null
   const state = () => demo ?? live
   let mode = 'hygiene'
-  let selected = null
+  let selectedRole = ''
   let drafts = new Map()
   let toastTimer
   let busy = false
@@ -76,12 +75,10 @@
   let filters = defaultFilters()
 
   const page = () => Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : 'audit'
-  const currentPerson = () => state().round.people.find(person => person.id === selected) ?? state().round.people[0]
   const defaultDraft = () => ({ hygiene: [], precautions: [], check: '' })
-  const draftFor = person => {
-    const id = person?.id ?? ''
-    if (!drafts.has(id)) drafts.set(id, defaultDraft())
-    return drafts.get(id)
+  const draftFor = (role = selectedRole) => {
+    if (!drafts.has(role)) drafts.set(role, defaultDraft())
+    return drafts.get(role)
   }
 
   function notify(message) {
@@ -156,12 +153,23 @@
     </button>`
   }
 
-  function capture(person, session) {
-    const draft = draftFor(person)
+  function rolePicker() {
+    return `<div class="role-picker">
+      <h3 id="role-heading">Staff role</h3>
+      <div class="role-grid" role="group" aria-labelledby="role-heading">
+        ${state().settings.roles.map((role, index) => `
+          <button type="button" class="role-chip" id="role-${index}" data-action="role"
+            data-value="${escape(role)}" aria-pressed="${role === selectedRole}">${escape(role)}</button>`).join('')}
+      </div>
+    </div>`
+  }
+
+  function capture(session) {
+    const draft = draftFor()
     const hygiene = mode === 'hygiene'
     const active = draft[mode]
-    const ready = person && active.length && (hygiene || draft.check) && (!storageError || demo)
-    const note = !person ? 'Add someone to the round to start logging.'
+    const ready = selectedRole && active.length && (hygiene || draft.check) && (!storageError || demo)
+    const note = !selectedRole ? 'Choose the staff role you observed.'
       : !active.length ? (hygiene ? 'Choose the moment or moments you observed.' : 'Choose the posted precaution type or types.')
         : !hygiene && !draft.check ? 'Choose the requirement you observed.'
           : session.area ? 'Choosing an outcome logs this opportunity.' : 'Tap an outcome to choose the ward and save.'
@@ -172,8 +180,8 @@
       <section class="card capture" aria-label="Record an observation">
         <div class="capture-head">
           ${cardTitle('clipboard', 'Record an observation')}
-          <span class="active-person${person ? '' : ' neutral'}">${icon('person')}${person ? `Person ${person.number}` : 'Choose a person'}</span>
         </div>
+        ${rolePicker()}
         <div class="segment" role="group" aria-label="Observation type">
           <button type="button" data-action="mode" data-value="hygiene" id="mode-hygiene" aria-pressed="${hygiene}">${icon('droplet')} Hand hygiene</button>
           <button type="button" data-action="mode" data-value="precautions" id="mode-precautions" aria-pressed="${!hygiene}">${icon('shield')} Precautions</button>
@@ -193,29 +201,7 @@
       </section>`
   }
 
-  function roster(session, person, entries) {
-    const observed = new Set(entries.map(entry => entry.personId))
-    return `
-      <section class="card side-panel roster" aria-label="People in this round">
-        <div class="panel-header">
-          ${cardTitle('people', 'People in this round')}
-          ${button('add-person', 'Add person', 'plus', {
-            className: session.people.length ? '' : 'primary', extra: disabled(storageError && !demo),
-          })}
-        </div>
-        ${session.people.length ? `<ul class="person-list">
-          ${session.people.map(entry => `<li>
-            <button type="button" class="person-tile" id="person-${entry.number}" data-action="person" data-value="${entry.id}" aria-pressed="${entry.id === person?.id}" aria-label="Person ${entry.number}, ${escape(entry.role)}">
-              <span class="person-number">P${entry.number}</span><strong>${escape(entry.role)}</strong>
-            </button>
-            ${observed.has(entry.id) ? '' : `<button type="button" class="remove-person" id="remove-${entry.number}" data-action="remove-person" data-value="${entry.id}" aria-label="Remove person ${entry.number}"${disabled(storageError && !demo)}>${icon('cross')}</button>`}
-          </li>`).join('')}
-        </ul>` : '<div class="empty"><strong>Who are you observing?</strong>Add each person once by role. No names are collected.</div>'}
-      </section>`
-  }
-
-  function activity(session, entries) {
-    const people = new Map(session.people.map(person => [person.id, person.number]))
+  function activity(entries) {
     return `
       <section class="card side-panel activity" aria-label="Recent round activity">
         <div class="panel-header">
@@ -226,19 +212,20 @@
           const symbol = entry.outcome === 'missed' ? 'cross' : entry.outcome === 'unclear' ? 'help' : 'check'
           const detail = entry.kind === 'hygiene' ? `Moment ${entry.tags.join(' + ')}` : entry.check
           return `<li><span class="event-dot ${entry.outcome}">${icon(symbol)}</span>
-            <div><strong>Person ${people.get(entry.personId)} · ${outcomes[entry.outcome]}</strong><small>${escape(detail)}</small></div></li>`
+            <div><strong>${escape(entry.role)} · ${outcomes[entry.outcome]}</strong><small>${escape(detail)}</small></div></li>`
         }).join('')}</ul>` : '<div class="empty">New observations appear here.</div>'}
+        ${entries.some(entry => entry.outcome !== 'unclear') ? `
+          <div class="headcount-shortcut">${button('headcounts', 'Confirm headcounts', 'people', { extra: disabled(storageError && !demo) })}</div>` : ''}
       </section>`
   }
 
   function audit() {
     const { round: session, settings, observations } = state()
     const entries = observations.filter(entry => entry.roundId === session.id)
-    const person = currentPerson()
     const facility = facilityById(settings, session.facilityId)
     return `
       ${pageHead('Live audit', 'Record hand hygiene and transmission-based precautions as you observe.',
-        button('new-round', 'New round', 'plus', { extra: disabled((storageError && !demo) || (!session.area && !session.people.length)) }))}
+        button('new-round', 'New round', 'plus', { extra: disabled((storageError && !demo) || !session.area) }))}
       <div class="round-card">
         <div class="round-context">
           <span class="round-icon">${icon('building')}</span>
@@ -253,14 +240,14 @@
         <div class="round-count"><strong>${entries.length}</strong><span>Logged this round</span></div>
       </div>
       <div class="audit-grid">
-        ${roster(session, person, entries)}
-        ${capture(person, session)}
-        ${activity(session, entries)}
+        ${capture(session)}
+        ${activity(entries)}
       </div>`
   }
 
   function reportRows() {
-    return report(state().observations, filters, state().settings)
+    const { observations, settings, headcounts } = state()
+    return report(observations, filters, settings, headcounts)
   }
 
   function reportAreas() {
@@ -289,7 +276,11 @@
       ${pageHead('Reports', 'Compare audit results across facilities, wards, and areas.',
         button('export', 'Export Excel', 'download', { className: 'primary', extra: disabled(!rows.length) }))}
       <section class="card filters" aria-label="Report filters">
-        ${cardTitle('filter', 'Build a table')}
+        <div class="panel-header">
+          ${cardTitle('filter', 'Build a table')}
+          ${state().observations.some(entry => entry.outcome !== 'unclear')
+            ? button('headcounts', 'Confirm headcounts', 'people', { extra: disabled(storageError && !demo) }) : ''}
+        </div>
         <div class="filter-grid">
           ${selectField('metric', 'Measure', Object.entries(metrics), filters.metric)}
           ${selectField('group', 'Group by', availableGroups.map(value => [value, dimensions[value]]), filters.group)}
@@ -304,7 +295,7 @@
         <div class="section-head"><h2 id="report-title">${metrics[filters.metric]} by ${dimensions[filters.group].toLowerCase()}</h2>
         <p>Group results are intended for quality improvement.</p></div>
         <p class="notice${hidden ? ' warning' : ''}">${icon(hidden ? 'shield' : 'info')}<span>
-          ${hidden ? '<strong>Small groups hidden.</strong> ' : ''}Each group needs assessed opportunities from at least <strong>${minimum} people in one round</strong> before results are shown.
+          ${hidden ? '<strong>Results hidden where headcount is insufficient.</strong> ' : ''}Each group needs at least <strong>${minimum} distinct people with assessed opportunities in one round</strong>. For role-only audits, confirm the headcount for the round.
         </span></p>
         ${rows.length ? `
           <div class="table-scroll" tabindex="0" role="region" aria-label="Audit results">
@@ -313,13 +304,13 @@
               <th scope="col" class="numeric">Assessed opportunities</th><th scope="col" class="numeric">${filters.metric === 'hygiene' ? 'Performed' : 'Met'}</th>
               <th scope="col" class="numeric">Rate</th><th scope="col">Status</th></tr></thead>
               <tbody>${rows.map(row => `<tr><th scope="row">${escape(row.name)}</th>
-                ${row.hidden ? '<td class="numeric">—</td><td class="numeric">—</td><td class="numeric">—</td><td class="numeric">—</td><td><span class="status-badge">Below minimum</span></td>'
+                ${row.hidden ? `<td class="numeric">—</td><td class="numeric">—</td><td class="numeric">—</td><td class="numeric">—</td><td><span class="status-badge">${row.status}</span></td>`
                   : `<td class="numeric">${row.people}</td><td class="numeric">${row.total}</td><td class="numeric">${row.met}</td>
                   <td class="numeric rate-cell">${rate.format(row.rate)}</td><td><span class="status-badge ready">Reportable</span></td>`}
               </tr>`).join('')}</tbody>
             </table>
           </div>
-          <p class="report-legend">The people column shows the largest count in a single round. ${['moment', 'precaution'].includes(filters.group)
+          <p class="report-legend">The people column shows a verified lower bound from one round. A headcount applies when the group contains all assessed observations it covers. ${['moment', 'precaution'].includes(filters.group)
             ? 'One opportunity can qualify for multiple rows. '
             : ''}Rates use assessed opportunities only.</p>`
           : `<div class="report-empty"><div class="empty"><strong>No results to display</strong>${invalid ? 'Adjust the report date range.' : 'Log an observation or adjust the report filters.'}</div></div>`}
@@ -363,7 +354,7 @@
           ${cardTitle('shield', 'Small-group protection', 'Use the reporting minimum set by your facility.')}
           <label class="field minimum" for="minimum"><span>Minimum people</span>
             <input required type="number" min="2" max="100" step="1" name="minimum" id="minimum" value="${settings.minimum}"${saveDisabled}></label>
-          <div class="settings-actions"><p class="help">Temporary person labels restart each round. Reports use the largest single-round group to avoid counting repeat staff as new people.</p>
+          <div class="settings-actions"><p class="help">Reports use distinct people from one round. Confirm counts for role-only observations when you know how many people were observed.</p>
             <button type="submit" class="button primary"${saveDisabled}>Save minimum</button></div>
         </form>
         <section class="card settings-card">
@@ -381,6 +372,7 @@
 
   function render() {
     const current = page()
+    if (!state().settings.roles.includes(selectedRole)) selectedRole = ''
     const focusedId = main.contains(document.activeElement) ? document.activeElement.id : ''
     document.title = `${pages[current]} · Rounds Audit`
     document.querySelector('#page-label').textContent = pages[current]
@@ -397,14 +389,14 @@
   }
 
   function openDialog(title, description, fields, confirm, submit) {
-    dialogTrigger = document.activeElement?.id
+    if (!dialog.open) dialogTrigger = document.activeElement?.id
     pendingDialog = submit
     dialog.innerHTML = `<form id="dialog-form">
       <h2 id="dialog-title">${title}</h2><p>${description}</p>${fields}
       <div class="dialog-actions"><button type="button" class="button" data-action="cancel">Cancel</button>
         <button type="submit" class="button primary">${confirm}</button></div>
     </form>`
-    dialog.showModal()
+    if (!dialog.open) dialog.showModal()
   }
 
   const cleanLabels = text => [...new Set(text.split(/\r?\n/).map(line => line.trim()).filter(Boolean))]
@@ -489,25 +481,68 @@
       })
   }
 
-  function addPerson() {
-    const { settings, round: session } = state()
-    openDialog('Add a person', 'Choose a role. Use the same person label throughout this round.',
-      selectField('add-role', 'Role', settings.roles, '', 'Select a role', true),
-      'Add person', async data => {
-        const person = { id: key(), role: data.get('add-role') }
+  const assessedInRound = (observations, roundId) =>
+    observations.filter(entry => entry.roundId === roundId && entry.outcome !== 'unclear')
+
+  function editHeadcounts(requestedId = state().round.id) {
+    const { settings, observations, headcounts } = state()
+    const rounds = new Map()
+    for (const item of observations) {
+      if (item.outcome !== 'unclear' && !rounds.has(item.roundId)) rounds.set(item.roundId, item)
+    }
+    if (!rounds.size) return
+    const choices = [...rounds.values()].map((entry, index) => {
+      const facility = facilityById(settings, entry.facilityId)
+      return [entry.roundId, `Round ${index + 1} · ${entry.date} · ${areaLabel(entry.area, facility?.name)}`]
+    }).reverse()
+    const roundId = rounds.has(requestedId) ? requestedId : choices[0][0]
+    const records = assessedInRound(observations, roundId)
+    const originalIds = JSON.stringify(records.map(entry => entry.id))
+    const scopes = [...assessedScopes(records).values()].map((scope, index) => ({ ...scope, field: `headcount-${index}` }))
+    const confirmed = new Map(headcounts.map(item => [headcountKey(item.roundId, item.kind, item.role), item.people]))
+    const field = scope => `<div class="headcount-field">
+      <label for="${scope.field}">${escape(scope.role || 'All roles')}<small>${scope.total} assessed</small></label>
+      <input id="${scope.field}" name="${scope.field}" type="number" min="1" max="${scope.total}" step="1"
+        aria-label="${escape(metrics[scope.kind] + ' · ' + (scope.role || 'All roles'))}"
+        value="${confirmed.get(scope.id) ?? ''}">
+    </div>`
+    const sections = Object.entries(metrics).map(([kind, label]) => {
+      const overall = scopes.find(scope => scope.kind === kind && !scope.role)
+      if (!overall) return ''
+      const roles = scopes.filter(scope => scope.kind === kind && scope.role)
+      return `<fieldset class="headcount-measure"><legend>${label}</legend>
+        ${field(overall)}
+        <details${roles.some(scope => confirmed.has(scope.id)) ? ' open' : ''}>
+          <summary>Counts by role</summary>${roles.map(field).join('')}
+        </details>
+      </fieldset>`
+    }).join('')
+
+    openDialog('Confirm headcounts', 'Count distinct people with assessed observations for each measure. Leave uncertain counts blank.',
+      selectField('headcount-round', 'Round', choices, roundId) + sections
+      + '<p id="headcount-error" class="form-error" role="alert" hidden></p>', 'Save headcounts', async data => {
+        const entered = scopes.filter(scope => data.get(scope.field) !== '').map(scope => ({
+          roundId, kind: scope.kind, role: scope.role, people: Number(data.get(scope.field)), total: scope.total,
+        }))
+        const overall = new Map(entered.filter(item => !item.role).map(item => [item.kind, item.people]))
+        const invalid = entered.some(item => !Number.isInteger(item.people) || item.people < 1 || item.people > item.total)
+        const inconsistent = entered.some(item => item.role && item.people > (overall.get(item.kind) ?? Infinity))
+        if (invalid || inconsistent) {
+          const error = dialog.querySelector('#headcount-error')
+          error.textContent = invalid ? 'Enter a whole number within the assessed count.'
+            : 'A role’s headcount must fit within its all-roles headcount.'
+          error.hidden = false
+          return
+        }
         if (await changeState(latest => {
-          const activeRound = inRound(latest, session.id)
-          if (!latest.settings.roles.includes(person.role)) throw new WorkspaceChanged()
-          activeRound.people.push({ ...person, number: activeRound.nextNumber++ })
+          const ids = assessedInRound(latest.observations, roundId).map(entry => entry.id)
+          if (JSON.stringify(ids) !== originalIds) throw new WorkspaceChanged()
+          latest.headcounts = latest.headcounts.filter(item => item.roundId !== roundId)
+          latest.headcounts.push(...entered.map(({ total, ...item }) => item))
         })) {
-          selected = person.id
-          if (drafts.has('')) {
-            drafts.set(person.id, drafts.get(''))
-            drafts.delete('')
-          }
           dialog.close()
           render()
-          notify(`Added person ${currentPerson().number}.`)
+          notify('Headcounts saved.')
         }
       })
   }
@@ -522,50 +557,35 @@
           requireLocation(latest, location)
           latest.round = round(location.facilityId, location.area)
         })) {
-          selected = null
+          selectedRole = ''
           drafts.clear()
           mode = 'hygiene'
           dialog.close()
           render()
-          document.querySelector('#add-person')?.focus({ preventScroll: true })
+          document.querySelector('.role-chip')?.focus({ preventScroll: true })
           notify('New round started.')
         }
       })
   }
 
-  async function removePerson(id) {
-    const session = state().round
-    if (await changeState(latest => {
-      const activeRound = inRound(latest, session.id)
-      if (latest.observations.some(entry => entry.roundId === session.id && entry.personId === id)) throw new WorkspaceChanged()
-      activeRound.people = activeRound.people.filter(person => person.id !== id)
-    })) {
-      drafts.delete(id)
-      if (selected === id) selected = null
-      render()
-      notify('Person removed from this round.')
-    }
-  }
-
   async function recordOutcome(outcome) {
-    const person = currentPerson()
+    const role = selectedRole
     const session = state().round
-    const draft = draftFor(person)
+    const draft = draftFor(role)
     const kind = mode
     const tags = [...draft[kind]].sort()
     const check = kind === 'hygiene' ? '' : draft.check
-    if (!person || !tags.length || (kind === 'precautions' && !check)) return
+    if (!role || !tags.length || (kind === 'precautions' && !check)) return
 
     const entry = {
-      id: key(), roundId: session.id, personId: person.id,
-      role: person.role, kind, tags, check, outcome, date: localDate(),
+      id: key(), roundId: session.id, role, kind, tags, check, outcome, date: localDate(),
     }
 
     async function saveAt(location) {
       const saved = await changeState(latest => {
         const active = inRound(latest, session.id)
         if (active.facilityId !== session.facilityId || active.area !== session.area
-          || !active.people.some(item => item.id === person.id)
+          || !latest.settings.roles.includes(role)
           || (check && !latest.settings.checks.includes(check))) throw new WorkspaceChanged()
         if (!active.area) {
           requireLocation(latest, location)
@@ -576,7 +596,7 @@
       if (saved) {
         if (kind === 'hygiene') draft.hygiene = []
         render()
-        notify(`Person ${person.number} · ${outcomes[outcome]} logged.`)
+        notify(`${role} · ${outcomes[outcome]} logged.`)
       }
       return saved
     }
@@ -585,7 +605,7 @@
       await saveAt({ facilityId: session.facilityId, area: session.area })
       return
     }
-    openDialog('Choose audit location', `Set the ward or area to save ${outcomes[outcome].toLowerCase()} for person ${person.number}.`,
+    openDialog('Choose audit location', `Set the ward or area to save this ${escape(role)} observation.`,
       locationFields(session, ''), 'Save observation', async data => {
         if (await saveAt(pickedLocation(data))) dialog.close()
       })
@@ -595,24 +615,32 @@
     const { round: session, observations } = state()
     const last = observations.findLast(entry => entry.roundId === session.id)
     if (!last) return
+    let clearedHeadcounts = false
     if (await changeState(latest => {
       inRound(latest, session.id)
       if (latest.observations.findLast(entry => entry.roundId === session.id)?.id !== last.id) throw new WorkspaceChanged()
       latest.observations = latest.observations.filter(entry => entry.id !== last.id)
+      if (last.outcome !== 'unclear') {
+        const before = latest.headcounts.length
+        latest.headcounts = latest.headcounts.filter(item => item.roundId !== last.roundId
+          || item.kind !== last.kind || (item.role && item.role !== last.role))
+        clearedHeadcounts = latest.headcounts.length < before
+      }
     })) {
-      selected = last.personId
+      selectedRole = state().settings.roles.includes(last.role) ? last.role : ''
       mode = last.kind
-      const draft = draftFor(currentPerson())
+      const draft = draftFor()
       draft[mode] = [...last.tags]
       if (mode === 'precautions') draft.check = state().settings.checks.includes(last.check) ? last.check : ''
       render()
-      notify('Last observation undone. Its selections are ready to correct.')
+      notify(clearedHeadcounts ? 'Observation undone. Confirm the affected headcounts again.'
+        : 'Last observation undone. Its selections are ready to correct.')
     }
   }
 
   function toggleDemo() {
     demo = demo ? null : example()
-    selected = null
+    selectedRole = ''
     drafts = new Map()
     mode = 'hygiene'
     filters = defaultFilters()
@@ -654,7 +682,7 @@
       case 'demo': toggleDemo(); break
       case 'location': chooseLocation(); break
       case 'new-round': newRound(); break
-      case 'add-person': addPerson(); break
+      case 'headcounts': editHeadcounts(); break
       case 'add-facility': editFacility(); break
       case 'edit-facility': editFacility(facilityById(state().settings, value)); break
       case 'cancel': dialog.close(); break
@@ -670,12 +698,15 @@
         areas.focus()
         break
       }
-      case 'remove-person': await removePerson(value); break
       case 'outcome': await recordOutcome(value); break
       case 'undo': await undoLast(); break
       case 'export': await exportReport(trigger); break
-      case 'person':
-        selected = value
+      case 'role':
+        if (!drafts.has(value) && drafts.has('')) {
+          drafts.set(value, drafts.get(''))
+          drafts.delete('')
+        }
+        selectedRole = value
         render()
         break
       case 'mode':
@@ -683,7 +714,7 @@
         render()
         break
       case 'tag': {
-        const draft = draftFor(currentPerson())
+        const draft = draftFor()
         draft[mode] = draft[mode].includes(value) ? draft[mode].filter(id => id !== value) : [...draft[mode], value]
         render()
         break
@@ -693,7 +724,10 @@
 
   document.addEventListener('change', async event => {
     const { id, value } = event.target
-    if (id === 'location-facility') {
+    if (id === 'headcount-round') {
+      editHeadcounts(value)
+      dialog.querySelector('#headcount-round')?.focus()
+    } else if (id === 'location-facility') {
       const facility = facilityById(state().settings, value)
       dialog.querySelector('#location-area').innerHTML = options([['', 'Select a ward or area'], ...(facility?.areas ?? [])], '')
     } else if (id === 'facility-type') {
@@ -704,7 +738,7 @@
         areas.dataset.starter = value
       }
     } else if (id === 'check') {
-      draftFor(currentPerson()).check = value
+      draftFor().check = value
       render()
     } else if (page() === 'reports' && Object.hasOwn(filters, id)) {
       filters[id] = value

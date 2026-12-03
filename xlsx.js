@@ -71,7 +71,7 @@
       row(1, [`Rounds Audit | ${metrics[filters.metric]}${demo ? ' | EXAMPLE DATA' : ''}`], 1),
       row(2, [`Facility: ${filters.facilityLabel || 'All facilities'}  |  Ward or area: ${filters.locationLabel || 'All wards and areas'}`]),
       row(3, [`Minimum: ${minimum} people with assessed opportunities in a single round per group.`]),
-      row(4, ['People shown is a lower bound. Rate = successful actions ÷ assessed opportunities.']),
+      row(4, ['People shown is a verified lower bound from one round. Rate = successful actions ÷ assessed opportunities.']),
       row(5, [['moment', 'precaution'].includes(filters.group)
         ? 'An opportunity can appear in multiple rows. Do not sum those rows.'
         : 'Use these results for group-level quality improvement.']),
@@ -79,7 +79,7 @@
       row(7, [dimensions[filters.group], 'People (minimum)', 'Assessed opportunities', filters.metric === 'hygiene' ? 'Performed' : 'Met', 'Rate', 'Status'], 2),
     ]
     const body = rows.map((entry, index) => row(index + 8, entry.hidden
-      ? [entry.name, null, null, null, null, 'Below minimum']
+      ? [entry.name, null, null, null, null, entry.status]
       : [entry.name, entry.people, entry.total, entry.met, entry.rate, 'Reportable']))
     add('xl/worksheets/sheet1.xml', `
       <worksheet xmlns="${spreadsheet}">
