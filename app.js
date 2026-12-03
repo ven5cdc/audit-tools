@@ -10,6 +10,7 @@
   const dialog = document.querySelector('dialog')
   const toast = document.querySelector('#toast')
   const pages = { audit: 'Live audit', reports: 'Reports', settings: 'Settings' }
+  const observationLists = { roles: 'Staff roles', otherRoles: 'Other role choices', checks: 'Precaution checks' }
   const icons = {
     brand: '<path d="M3 12h5l2.5-6 4.5 12 2-6h4"/><circle cx="20" cy="5" r="1" fill="currentColor" stroke="none"/>',
     activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
@@ -66,6 +67,7 @@
   const state = () => demo ?? live
   let mode = 'hygiene'
   let selectedRole = ''
+  let selectedOtherRole = ''
   let drafts = new Map()
   let toastTimer
   let busy = false
@@ -75,10 +77,24 @@
   let filters = defaultFilters()
 
   const page = () => Object.hasOwn(pages, location.hash.slice(1)) ? location.hash.slice(1) : 'audit'
+  const isOtherRole = role => ['other', 'other provider'].includes(role.toLowerCase())
+  const otherRoleChoices = settings => settings.otherRoles.filter(label =>
+    !isOtherRole(label) && !settings.roles.some(role => sameLabel(role, label)))
+  const currentRole = () => isOtherRole(selectedRole) ? selectedOtherRole : selectedRole
+  const roleAvailable = (settings, category, role) => settings.roles.includes(category)
+    && (role === category || (isOtherRole(category) && otherRoleChoices(settings).includes(role)))
   const defaultDraft = () => ({ hygiene: [], precautions: [], check: '' })
-  const draftFor = (role = selectedRole) => {
+  const draftFor = (role = currentRole()) => {
     if (!drafts.has(role)) drafts.set(role, defaultDraft())
     return drafts.get(role)
+  }
+
+  function carryUnassignedDraft() {
+    const role = currentRole()
+    if (role && !drafts.has(role) && drafts.has('')) {
+      drafts.set(role, drafts.get(''))
+      drafts.delete('')
+    }
   }
 
   function notify(message) {
@@ -156,13 +172,18 @@
   }
 
   function rolePicker() {
+    const { settings } = state()
     return `<div class="role-picker">
       <h3 id="role-heading">Staff role</h3>
       <div class="role-grid" role="group" aria-labelledby="role-heading">
-        ${state().settings.roles.map((role, index) => `
+        ${settings.roles.map((role, index) => `
           <button type="button" class="role-chip" id="role-${index}" data-action="role"
             data-value="${escape(role)}" aria-pressed="${role === selectedRole}">${escape(role)}</button>`).join('')}
       </div>
+      ${isOtherRole(selectedRole) ? `<div class="other-role-detail">
+        ${selectField('other-role', 'Other staff role',
+          [[selectedRole, 'Other or unspecified'], ...otherRoleChoices(settings)], selectedOtherRole, 'Select a role')}
+      </div>` : ''}
     </div>`
   }
 
@@ -170,11 +191,13 @@
     const draft = draftFor()
     const hygiene = mode === 'hygiene'
     const active = draft[mode]
-    const ready = selectedRole && active.length && (hygiene || draft.check) && (!storageError || demo)
+    const role = currentRole()
+    const ready = role && active.length && (hygiene || draft.check) && (!storageError || demo)
     const note = !selectedRole ? 'Choose the staff role you observed.'
-      : !active.length ? (hygiene ? 'Choose the moment or moments you observed.' : 'Choose the posted precaution type or types.')
-        : !hygiene && !draft.check ? 'Choose the requirement you observed.'
-          : session.area ? 'Choosing an outcome logs this opportunity.' : 'Tap an outcome to choose the ward and save.'
+      : !role ? 'Choose a role from the Other list.'
+        : !active.length ? (hygiene ? 'Choose the moment or moments you observed.' : 'Choose the posted precaution type or types.')
+          : !hygiene && !draft.check ? 'Choose the requirement you observed.'
+            : session.area ? 'Choosing an outcome logs this opportunity.' : 'Tap an outcome to choose the ward and save.'
     const resultButtons = hygiene
       ? [['rub', 'droplet', 'primary'], ['wash', 'wash', ''], ['missed', 'cross', 'missed']]
       : [['met', 'check', 'primary'], ['missed', 'cross', 'missed'], ['unclear', 'help', '']]
@@ -324,7 +347,6 @@
 
   function settingsPage() {
     const { settings } = state()
-    const lists = { roles: 'Staff roles', checks: 'Precaution checks' }
     const saveDisabled = disabled(storageError && !demo)
     return `
       ${pageHead('Settings', 'Set up facilities, staff roles, and the reporting minimum for this browser.')}
@@ -348,8 +370,10 @@
         <form class="card settings-card" id="options-form">
           ${cardTitle('settings', 'Observation lists', 'Enter one group label on each line. Use group names only.')}
           <div class="config-grid">
-            ${Object.entries(lists).map(([id, label]) => `<label class="field" for="${id}"><span>${label}</span>
-              <textarea required id="${id}" name="${id}" spellcheck="false"${saveDisabled}>${escape(settings[id].join('\n'))}</textarea></label>`).join('')}
+            ${Object.entries(observationLists).map(([id, label]) => `<div class="field"><label for="${id}">${label}</label>
+              <textarea id="${id}" name="${id}" spellcheck="false"${id === 'otherRoles' ? ' aria-describedby="other-roles-help"' : ' required'}${saveDisabled}>${escape(settings[id].join('\n'))}</textarea>
+              ${id === 'otherRoles' ? '<small class="help" id="other-roles-help">These roles appear under the Other button.</small>' : ''}
+            </div>`).join('')}
           </div>
           <div class="settings-actions"><p class="help">Changes apply to new selections. Existing observations keep their labels.</p>
             <button type="submit" class="button primary"${saveDisabled}>Save lists</button></div>
@@ -378,6 +402,7 @@
   function render() {
     const current = page()
     if (!state().settings.roles.includes(selectedRole)) selectedRole = ''
+    if (!isOtherRole(selectedRole) || !roleAvailable(state().settings, selectedRole, selectedOtherRole)) selectedOtherRole = ''
     const focusedId = main.contains(document.activeElement) ? document.activeElement.id : ''
     document.title = `${pages[current]} · Rounds Audit`
     document.querySelector('#page-label').textContent = pages[current]
@@ -668,6 +693,7 @@
           latest.round = round(location.facilityId, location.area)
         })) {
           selectedRole = ''
+          selectedOtherRole = ''
           drafts.clear()
           mode = 'hygiene'
           dialog.close()
@@ -679,7 +705,8 @@
   }
 
   async function recordOutcome(outcome) {
-    const role = selectedRole
+    const category = selectedRole
+    const role = currentRole()
     const session = state().round
     const draft = draftFor(role)
     const kind = mode
@@ -695,7 +722,7 @@
       const saved = await changeState(latest => {
         const active = inRound(latest, session.id)
         if (active.facilityId !== session.facilityId || active.area !== session.area
-          || !latest.settings.roles.includes(role)
+          || !roleAvailable(latest.settings, category, role)
           || (check && !latest.settings.checks.includes(check))) throw new WorkspaceChanged()
         const location = active.area ? { facilityId: active.facilityId, area: active.area } : resolveLocation(latest, request)
         if (!active.area) Object.assign(active, location)
@@ -736,7 +763,10 @@
         clearedHeadcounts = latest.headcounts.length < before
       }
     })) {
-      selectedRole = state().settings.roles.includes(last.role) ? last.role : ''
+      const { settings } = state()
+      selectedRole = settings.roles.includes(last.role) ? last.role
+        : otherRoleChoices(settings).includes(last.role) ? settings.roles.find(isOtherRole) ?? '' : ''
+      selectedOtherRole = isOtherRole(selectedRole) ? last.role : ''
       mode = last.kind
       const draft = draftFor()
       draft[mode] = [...last.tags]
@@ -750,6 +780,7 @@
   function toggleDemo() {
     demo = demo ? null : example()
     selectedRole = ''
+    selectedOtherRole = ''
     drafts = new Map()
     mode = 'hygiene'
     filters = defaultFilters()
@@ -808,11 +839,9 @@
       case 'undo': await undoLast(); break
       case 'export': await exportReport(trigger); break
       case 'role':
-        if (!drafts.has(value) && drafts.has('')) {
-          drafts.set(value, drafts.get(''))
-          drafts.delete('')
-        }
+        if (selectedRole !== value) selectedOtherRole = ''
         selectedRole = value
+        carryUnassignedDraft()
         render()
         break
       case 'mode':
@@ -840,7 +869,11 @@
 
   document.addEventListener('change', async event => {
     const { id, value } = event.target
-    if (id === 'headcount-round') {
+    if (id === 'other-role') {
+      selectedOtherRole = value
+      carryUnassignedDraft()
+      render()
+    } else if (id === 'headcount-round') {
       editHeadcounts(value)
       dialog.querySelector('#headcount-round')?.focus()
     } else if (id === 'location-facility') {
@@ -870,11 +903,11 @@
         notify('Reporting minimum saved.')
       }
     } else if (event.target.id === 'options-form') {
-      const names = ['roles', 'checks']
+      const names = Object.keys(observationLists)
       const lists = Object.fromEntries(names.map(name => [name, cleanLabels(data.get(name))]))
-      if (!Object.values(lists).every(validLabels)) {
+      if (!validLabels(lists.roles) || !validLabels(lists.checks) || (lists.otherRoles.length && !validLabels(lists.otherRoles))) {
         const error = document.querySelector('#list-error')
-        error.textContent = 'Enter at least one label in each list and keep each label to 80 characters.'
+        error.textContent = 'Enter at least one staff role and precaution check. Use up to 80 characters per label.'
         error.hidden = false
         return
       }

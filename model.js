@@ -95,6 +95,10 @@
   const defaults = {
     facilities: [{ id: defaultFacilityId, name: 'My facility', type: 'other', areas: ['General care area'] }],
     roles: ['Nurse', 'Nursing assistant', 'Physician / APP', 'Respiratory therapist', 'Environmental services', 'Other'],
+    otherRoles: [
+      'Physical therapist', 'Occupational therapist', 'Speech-language pathologist', 'Pharmacist', 'Dietitian',
+      'Laboratory or phlebotomy staff', 'Imaging staff', 'Dialysis technician', 'Patient transport', 'Student or trainee',
+    ],
     checks: ['PPE on before entry', 'Correct PPE in use', 'PPE removed as required', 'Room or door setup', 'Patient transport', 'Other posted step'],
     minimum: 5,
   }
@@ -118,19 +122,21 @@
 
   function restoreWorkspace(data) {
     if (!data.settings || !data.round || !Array.isArray(data.observations)) throw new Error('Unsupported workspace')
+    const settings = Array.isArray(data.settings.otherRoles)
+      ? data.settings : { ...data.settings, otherRoles: [...defaults.otherRoles] }
     if (Array.isArray(data.settings.facilities) && data.settings.facilities.length) {
-      if (data.version === 3 && Array.isArray(data.headcounts)) return data
+      if (data.version === 3 && Array.isArray(data.headcounts)) return { ...data, settings }
       if (data.version === 2) {
         const { id, facilityId, area } = data.round
-        return { ...data, version: 3, round: { id, facilityId, area }, headcounts: [] }
+        return { ...data, version: 3, settings, round: { id, facilityId, area }, headcounts: [] }
       }
     }
     if (data.version !== 1 || !Array.isArray(data.settings.areas)) throw new Error('Unsupported workspace version')
 
-    const { areas, roles, checks, minimum } = data.settings
+    const { areas, roles, otherRoles, checks, minimum } = settings
     return {
       version: 3,
-      settings: { roles, checks, minimum, facilities: [{ ...defaults.facilities[0], areas }] },
+      settings: { roles, otherRoles, checks, minimum, facilities: [{ ...defaults.facilities[0], areas }] },
       round: { id: data.round.id, facilityId: defaultFacilityId, area: data.round.area },
       observations: data.observations.map(record => ({ ...record, facilityId: defaultFacilityId })),
       headcounts: [],
