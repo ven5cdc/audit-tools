@@ -1,6 +1,6 @@
-# Audit Tools
+# Infection Prevention Tools
 
-Rounds Audit is a browser-based observation tool for hand hygiene and transmission-based precautions. Open the [Audit Tools home page](index.html) and choose [Hand hygiene audit](hand-hygiene-audit.html) to get started. **Try example data** opens a separate practice workspace that resets when you leave it.
+Rounds Audit is a browser-based observation tool for hand hygiene and transmission-based precautions. Open the [Infection Prevention Tools home page](index.html) and choose [Hand hygiene audit](hand-hygiene-audit.html) to get started. **Try example data** opens a separate practice workspace that resets when you leave it.
 
 ## Publish on GitHub Pages
 
