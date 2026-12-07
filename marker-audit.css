@@ -135,6 +135,7 @@ main:focus { outline: none; }
 .removal-stat { background: var(--mint); border-color: #cadecd; }
 .removal-stat > strong { color: var(--green-dark); }
 .report-results { margin-top: 13px; }
+.reset-action { display: flex; justify-content: flex-end; margin-top: 12px; }
 .report-heading { padding: 15px 16px; }
 .table-scroll { overflow: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }

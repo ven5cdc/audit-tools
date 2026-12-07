@@ -38,6 +38,8 @@ Live observations and settings are stored in the current browser profile for the
 
 Each browser profile has its own dataset. Export reports you need to keep before clearing site data or changing browsers or hosting URLs. Excel exports cannot be imported as source observations. Review intended report audiences and overlapping filters before sharing results, since small-group suppression cannot remove what readers may infer from other reports or outside knowledge.
 
+In either app, **Reports → Reset audit data** clears all audit results for that app in the current browser after confirmation. Reuse your Hand Hygiene facility presets, roles, and reporting settings, or the Marker Audit facility, ward, and surface choices, for your next audit.
+
 ## Fluorescent Marker Audit
 
 Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, enter the facility and ward or area, add an optional room or zone, and select the surfaces you marked. Add custom surface labels as needed. Save one placement per marked spot.

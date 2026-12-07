@@ -34,6 +34,7 @@
     undo: '<path d="M8 6 4 10l4 4m-4-4h10a5 5 0 0 1 0 10"/>',
     download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
     filter: '<path d="M4 6h16l-6 7v5l-4 2v-7z"/>',
     arrow: '<path d="M19 12H5m6-6-6 6 6 6"/>',
   }
@@ -69,7 +70,7 @@
   let mode = 'hygiene'
   let selectedRole = ''
   let selectedOtherRole = ''
-  let drafts = new Map()
+  const drafts = new Map()
   let toastTimer
   let busy = false
   let pendingDialog
@@ -366,7 +367,10 @@
             ? 'One opportunity can qualify for multiple rows. '
             : ''}Rates use assessed opportunities only.</p>`
           : `<div class="report-empty"><div class="empty"><strong>No results to display</strong>${invalid ? 'Adjust the report date range.' : 'Log an observation or adjust the report filters.'}</div></div>`}
-      </section>`
+      </section>
+      <div class="reset-action">${button('reset-audit', 'Reset audit data', 'trash', {
+        extra: disabled((storageError && !demo) || !state().observations.length),
+      })}</div>`
   }
 
   function settingsPage() {
@@ -726,10 +730,7 @@
           const location = resolveLocation(latest, request)
           latest.round = round(location.facilityId, location.area)
         })) {
-          selectedRole = ''
-          selectedOtherRole = ''
-          drafts.clear()
-          mode = 'hygiene'
+          resetCapture()
           dialog.close()
           render()
           document.querySelector('.role-chip')?.focus({ preventScroll: true })
@@ -816,15 +817,49 @@
     }
   }
 
-  function toggleDemo() {
-    demo = demo ? null : example()
+  function resetCapture() {
     selectedRole = ''
     selectedOtherRole = ''
-    drafts = new Map()
+    drafts.clear()
     mode = 'hygiene'
+  }
+
+  function toggleDemo() {
+    demo = demo ? null : example()
+    resetCapture()
     filters = defaultFilters()
     render()
     notify(demo ? 'Example workspace opened.' : 'Live workspace opened.')
+  }
+
+  function resetAudit(trigger) {
+    const { observations, headcounts } = state()
+    if (!observations.length) return
+    const snapshot = JSON.stringify([observations, headcounts])
+    const count = `${observations.length} ${observations.length === 1 ? 'observation' : 'observations'}`
+    AuditReset.open({
+      message: demo
+        ? `Clear all ${count} and headcounts from the example workspace?`
+        : `Permanently clear all ${count} and headcounts from this browser, including other rounds and locations?`,
+      keep: 'Reuse your facility presets, staff roles, and reporting settings for the next audit.',
+      trigger,
+      reset: async () => {
+        const saved = await changeState(latest => {
+          if (snapshot !== JSON.stringify([latest.observations, latest.headcounts])) throw new WorkspaceChanged()
+          const { facilityId, area } = latest.round
+          const facility = facilityById(latest.settings, facilityId)
+          latest.round = round(facility?.id ?? latest.settings.facilities[0].id, facility?.areas.includes(area) ? area : '')
+          latest.observations = []
+          latest.headcounts = []
+        })
+        if (!saved) return
+        resetCapture()
+        filters = defaultFilters()
+        location.hash = 'audit'
+        render()
+        notify(demo ? 'Example audit data cleared.' : 'Audit data cleared.')
+      },
+    })
   }
 
   function reportLocations() {
@@ -897,6 +932,7 @@
       case 'outcome': await recordOutcome(value); break
       case 'undo': await undoLast(); break
       case 'email': emailReport(trigger); break
+      case 'reset-audit': resetAudit(trigger); break
       case 'export': await exportReport(trigger); break
       case 'role':
         if (selectedRole !== value) selectedOtherRole = ''

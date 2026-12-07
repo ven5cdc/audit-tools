@@ -25,6 +25,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
     pin: '<path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/>',
     full: '<path d="m5 12 4 4L19 6"/>',
     partial: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>',
@@ -47,29 +48,37 @@
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
   }
 
-  function read(fallback = []) {
+  const emptyWorkspace = () => ({ version: 2, entries: [], locations: [], surfaces: [] })
+
+  function read() {
     const raw = localStorage.getItem(storageKey)
-    if (!raw) return fallback
+    if (!raw) return emptyWorkspace()
     const data = JSON.parse(raw)
-    if (data.version !== 1 || !Array.isArray(data.entries) || data.entries.some(entry =>
+    if (![1, 2].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
       !entry || ['id', 'facility', 'area', 'room', 'surface', 'type', 'placedAt', 'outcome', 'checkedAt']
         .some(field => typeof entry[field] !== 'string')
       || !Number.isFinite(Date.parse(entry.placedAt))
       || (entry.outcome && (!Object.hasOwn(outcomes, entry.outcome) || !Number.isFinite(Date.parse(entry.checkedAt)))))) {
       throw Error('Unsupported workspace')
     }
-    return data.entries
+    if (data.version === 1) return { ...emptyWorkspace(), entries: data.entries }
+    if (!Array.isArray(data.locations) || data.locations.some(location =>
+      typeof location?.facility !== 'string' || typeof location?.area !== 'string')
+      || !Array.isArray(data.surfaces) || data.surfaces.some(surface => typeof surface !== 'string')) {
+      throw Error('Unsupported saved choices')
+    }
+    return data
   }
 
   let storageError = false
   function openWorkspace() {
     try {
-      const items = read()
+      const workspace = read()
       storageError = false
-      return items
+      return workspace
     } catch {
       storageError = true
-      return []
+      return emptyWorkspace()
     }
   }
 
@@ -80,15 +89,26 @@
   let removeId
   let checkedView = false
   let query = ''
-  let filters = { group: 'area', facility: '', area: '', from: '', to: '' }
-  const entries = () => example ?? live
+  const defaultFilters = () => ({ group: 'area', facility: '', area: '', from: '', to: '' })
+  let filters = defaultFilters()
+  const workspace = () => example ?? live
+  const entries = () => workspace().entries
   let placement = placementDefaults()
   let selected = new Set()
   let newSurface = ''
 
   function placementDefaults() {
-    const last = entries().at(-1)
+    const last = entries().at(-1) ?? workspace().locations.at(-1)
     return { facility: last?.facility ?? '', area: last?.area ?? '', room: last?.room ?? '', type: last?.type ?? 'Unspecified' }
+  }
+
+  function resetSelections() {
+    placement = placementDefaults()
+    selected.clear()
+    newSurface = ''
+    checkedView = false
+    query = ''
+    filters = defaultFilters()
   }
 
   function notify(message) {
@@ -104,9 +124,9 @@
     try {
       if (example) return update(example)
       const save = () => {
-        const current = read(live.slice())
+        const current = read()
         const result = update(current)
-        localStorage.setItem(storageKey, JSON.stringify({ version: 1, entries: current }))
+        if (result !== false) localStorage.setItem(storageKey, JSON.stringify(current))
         live = current
         return result
       }
@@ -139,18 +159,19 @@
   }
 
   function locationSuggestions() {
-    const current = entries()
-    const local = current.filter(entry => normalize(entry.facility) === normalize(placement.facility))
+    const known = [...workspace().locations, ...entries()]
+    const local = known.filter(location => normalize(location.facility) === normalize(placement.facility))
     return {
-      facility: distinct(current.map(entry => entry.facility)),
-      area: distinct(local.map(entry => entry.area)),
-      room: distinct(local.filter(entry => normalize(entry.area) === normalize(placement.area)).map(entry => entry.room).filter(Boolean)),
+      facility: distinct(known.map(location => location.facility)),
+      area: distinct(local.map(location => location.area)),
+      room: distinct(local.filter(location => normalize(location.area) === normalize(placement.area)).map(location => location.room).filter(Boolean)),
     }
   }
 
+  const surfaceLabels = () => distinct([...workspace().surfaces, ...entries().map(entry => entry.surface), ...presets, ...selected])
+
   function surfaceChoices() {
-    const choices = distinct([...entries().map(entry => entry.surface), ...presets, ...selected])
-    return choices.map((surface, index) => `<button class="surface-button" type="button" id="surface-${index}"
+    return surfaceLabels().map((surface, index) => `<button class="surface-button" type="button" id="surface-${index}"
       data-action="surface" data-surface="${html(surface)}" aria-pressed="${selected.has(surface)}">
       <span class="surface-icon">${icon(selected.has(surface) ? 'full' : 'plus')}</span>${html(surface)}
     </button>`).join('')
@@ -340,7 +361,10 @@
         ${rows.length ? reportTable(rows) : '<div class="report-empty">No placements match these filters.</div>'}
         <p class="report-foot">This report measures removal of markers from the spots checked.
           <a href="https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html">CDC cleaning monitoring guidance</a></p>
-      </section>`
+      </section>
+      <div class="reset-action">
+        <button type="button" class="button secondary" id="reset-audit" data-action="reset-audit"${!entries().length || (storageError && !example) ? ' disabled' : ''}>${icon('trash')} Reset audit data</button>
+      </div>`
   }
 
   function render() {
@@ -367,7 +391,7 @@
       document.querySelector('#new-surface').focus()
       return
     }
-    const surface = distinct([...entries().map(entry => entry.surface), ...presets, ...selected])
+    const surface = surfaceLabels()
       .find(item => normalize(item) === normalize(value)) ?? value
     selected.add(surface)
     newSurface = ''
@@ -386,9 +410,10 @@
     if (!selected.size || !cleaningTypes.includes(context.type)) return
     const surfaces = [...selected]
     const placedAt = new Date().toISOString()
-    const saved = await change(items => {
-      const facility = items.find(item => key(item.facility) === key(context.facility))
-      const area = items.find(item => key(item.facility, item.area) === key(context.facility, context.area))
+    const saved = await change(({ entries: items, locations }) => {
+      const known = [...locations, ...items]
+      const facility = known.find(item => key(item.facility) === key(context.facility))
+      const area = known.find(item => key(item.facility, item.area) === key(context.facility, context.area))
       const room = items.find(item => locationKey(item) === locationKey(context))
       const place = { ...context, facility: facility?.facility ?? context.facility, area: area?.area ?? context.area, room: room?.room ?? context.room }
       const open = new Set(items.filter(item => isPending(item) && locationKey(item) === locationKey(place)).map(item => normalize(item.surface)))
@@ -405,7 +430,7 @@
   }
 
   async function check(id, outcome) {
-    const updated = await change(items => {
+    const updated = await change(({ entries: items }) => {
       const index = items.findIndex(entry => entry.id === id)
       if (index < 0) return false
       const entry = items[index]
@@ -438,6 +463,47 @@
       return results.map((outcome, surface) => ({
         id: makeId(), facility, area, room, type, surface: presets[surface], placedAt, outcome, checkedAt: outcome ? checkedAt : '',
       }))
+    })
+  }
+
+  function resetAudit(trigger) {
+    const items = entries()
+    if (!items.length) return
+    const snapshot = JSON.stringify(items)
+    const count = `${items.length} ${items.length === 1 ? 'marker placement' : 'marker placements'}`
+    AuditReset.open({
+      message: example
+        ? `Clear all ${count} and their results from the example workspace?`
+        : `Permanently clear all ${count} and their results from this browser, including pending placements at other locations?`,
+      keep: 'Reuse your facility, ward, and surface choices for the next audit.',
+      trigger,
+      reset: async () => {
+        const cleared = await change(current => {
+          if (snapshot !== JSON.stringify(current.entries)) return false
+          const locations = new Map()
+          for (const { facility, area } of [...current.locations, ...current.entries]) {
+            const id = key(facility, area)
+            locations.delete(id)
+            locations.set(id, { facility, area })
+          }
+          current.locations = [...locations.values()]
+          const standard = new Set(presets.map(normalize))
+          current.surfaces = distinct([...current.surfaces, ...current.entries.map(entry => entry.surface)])
+            .filter(surface => !standard.has(normalize(surface)))
+          current.entries = []
+          return true
+        })
+        if (cleared === null) return
+        if (!cleared) {
+          render()
+          notify('The audit changed in another tab. Review the latest data and try again.')
+          return
+        }
+        resetSelections()
+        location.hash = 'mark'
+        render()
+        notify(example ? 'Example audit data cleared.' : 'Audit data cleared.')
+      },
     })
   }
 
@@ -498,13 +564,8 @@
     const { action, surface, id, outcome } = button.dataset
     switch (action) {
       case 'example':
-        example = example ? null : exampleData()
-        placement = placementDefaults()
-        selected.clear()
-        newSurface = ''
-        checkedView = false
-        query = ''
-        filters = { group: 'area', facility: '', area: '', from: '', to: '' }
+        example = example ? null : { ...emptyWorkspace(), entries: exampleData() }
+        resetSelections()
         render()
         break
       case 'surface':
@@ -532,6 +593,7 @@
         break
       }
       case 'email': emailReport(button); break
+      case 'reset-audit': resetAudit(button); break
       case 'export': await exportReport(button); break
     }
   })
@@ -581,7 +643,7 @@
   dialog.addEventListener('close', async () => {
     if (dialog.returnValue !== 'remove') return
     const id = removeId
-    const removed = await change(items => {
+    const removed = await change(({ entries: items }) => {
       const index = items.findIndex(entry => entry.id === id && isPending(entry))
       if (index < 0) return false
       items.splice(index, 1)
