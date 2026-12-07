@@ -24,6 +24,7 @@
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
     pin: '<path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/>',
     full: '<path d="m5 12 4 4L19 6"/>',
     partial: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>',
@@ -288,11 +289,12 @@
   }
 
   const columns = ['Placed', 'Assessed', 'Fully removed', 'Partly removed', 'Not removed', 'Unable to assess', 'Pending', 'Full removal %']
+  const rateDefinition = 'Full removal % = fully removed ÷ assessed. Pending and unable-to-assess placements are counted separately.'
   const rowValues = row => [row.placed, row.assessed, row.full, row.partial, row.remaining, row.unable, row.pending]
   const rateLabel = rate => rate === null ? '—' : percent.format(rate)
 
   function reportTable(rows) {
-    return `<div class="table-scroll" role="region" aria-label="Marker audit report" tabindex="0"><table>
+    return `<div class="table-scroll" role="region" aria-label="Marker audit report" tabindex="0"><table id="results-table">
       <thead><tr><th scope="col">${groups[filters.group]}</th>${columns.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(row => `<tr><th scope="row">${html(row.name)}</th>
         ${rowValues(row).map(value => `<td>${value}</td>`).join('')}<td class="rate-cell">${rateLabel(row.rate)}</td></tr>`).join('')}</tbody>
@@ -315,7 +317,10 @@
     if (filters.area && !areas.has(filters.area)) filters.area = ''
     const { invalid, rows, total } = reportData()
     return heading('Reports', 'Compare marker removal across facilities, wards, and surfaces.',
-      `<button type="button" class="button primary" id="export" data-action="export"${!rows.length ? ' disabled' : ''}>${icon('download')} Export Excel</button>`)
+      `<div class="report-actions">
+        <button type="button" class="button secondary" id="email" data-action="email"${!rows.length ? ' disabled' : ''}>${icon('mail')} Email results</button>
+        <button type="button" class="button primary" id="export" data-action="export"${!rows.length ? ' disabled' : ''}>${icon('download')} Export Excel</button>
+      </div>`)
       + `<section class="card report-filters" aria-label="Report filters">
         ${reportSelect('group', 'Group by', Object.entries(groups))}
         ${reportSelect('facility', 'Facility', [['', 'All facilities'], ...facilities.map(name => [key(name), name])])}
@@ -331,7 +336,7 @@
       </section>` : ''}
       <section class="card report-results" aria-labelledby="results-heading">
         <div class="report-heading"><h2 id="results-heading">Removal by ${groups[filters.group].toLowerCase()}</h2>
-          <p>Full removal % = fully removed ÷ assessed. Pending and unable-to-assess placements are counted separately.</p></div>
+          <p>${rateDefinition}</p></div>
         ${rows.length ? reportTable(rows) : '<div class="report-empty">No placements match these filters.</div>'}
         <p class="report-foot">This report measures removal of markers from the spots checked.
           <a href="https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html">CDC cleaning monitoring guidance</a></p>
@@ -436,6 +441,24 @@
     })
   }
 
+  function reportLocationLine() {
+    return `Facility: ${document.querySelector('#filter-facility').selectedOptions[0].text} | Ward or area: ${document.querySelector('#filter-area').selectedOptions[0].text}`
+  }
+
+  function emailReport(trigger) {
+    ReportEmail.open({
+      subject: `${example ? 'Example data · ' : ''}Fluorescent Marker Audit results`,
+      details: [
+        `Grouped by ${groups[filters.group].toLowerCase()}`,
+        reportLocationLine(),
+        `Placement dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
+        rateDefinition,
+      ],
+      table: document.querySelector('#results-table'),
+      trigger,
+    })
+  }
+
   async function exportReport(trigger) {
     const { rows } = reportData()
     if (!rows.length) return
@@ -444,9 +467,9 @@
       const blob = await RoundsWorkbook.table({
         notes: [
           `Fluorescent Marker Audit${example ? ' | EXAMPLE DATA' : ''}`,
-          `Facility: ${document.querySelector('#filter-facility').selectedOptions[0].text} | Ward or area: ${document.querySelector('#filter-area').selectedOptions[0].text}`,
+          reportLocationLine(),
           `Placement dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
-          'Full removal % = fully removed ÷ assessed. Pending and unable-to-assess placements are counted separately.',
+          rateDefinition,
         ],
         headers: [groups[filters.group], ...columns],
         rows: rows.map(row => [row.name, ...rowValues(row), row.rate]),
@@ -508,6 +531,7 @@
         dialog.showModal()
         break
       }
+      case 'email': emailReport(button); break
       case 'export': await exportReport(button); break
     }
   })

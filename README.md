@@ -28,6 +28,8 @@ Care setting choices draw on [CMS provider categories](https://www.cms.gov/train
 
 Choose a measure and group the table by ward or area, facility, role, hand hygiene moment, precaution type, or precaution check. Filter by facility, ward or area, and observation date. Reports keep identical ward names at different facilities separate. **Export Excel** downloads the current table as a filterable `.xlsx` file with its filter choices and reporting minimum.
 
+In either audit app, **Reports → Email results** previews the filtered results and opens a draft in your email app. **Copy report** copies the full text for pasting into another email app or for sharing longer reports.
+
 The default reporting minimum is five distinct people at one location in a round. Use **Confirm headcounts** to enter the distinct people with assessed opportunities for each audited location. Enter separate hand hygiene and precaution counts. You can also enter counts by role. Leave uncertain counts blank. A tally applies when the report group contains all the assessments it covers. Reports show the largest verified headcount for groups spanning multiple locations to avoid counting the same person twice. **Unable to assess** entries are excluded from the headcount and rate. Groups that lack evidence for the minimum omit counts and rates in the table and workbook. Rows grouped by hand hygiene moment or precaution type may overlap.
 
 ## Data storage

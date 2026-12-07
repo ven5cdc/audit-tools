@@ -1,0 +1,62 @@
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+dialog.email-report-dialog {
+  width: min(620px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+}
+
+.email-report-dialog label {
+  display: block;
+  margin: 12px 0 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.email-report-dialog textarea {
+  display: block;
+  width: 100%;
+  min-height: 110px;
+  max-height: 42vh;
+  padding: 9px 10px;
+  border: 1px solid #a9aab1;
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.email-report-dialog .email-abbreviated {
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: #fcf2df;
+  color: #67481f;
+}
+
+.email-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.email-dialog-actions .button {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.email-copy-status:empty { margin: 0; }
+
+@media (max-width: 620px) {
+  .page-head:has(.report-actions), .page-heading:has(.report-actions) { flex-wrap: wrap; }
+  .report-actions { width: 100%; justify-content: flex-start; }
+  .page-head .report-actions .button { min-height: 44px; }
+}

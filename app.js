@@ -33,6 +33,7 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
     undo: '<path d="M8 6 4 10l4 4m-4-4h10a5 5 0 0 1 0 10"/>',
     download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
     filter: '<path d="M4 6h16l-6 7v5l-4 2v-7z"/>',
     arrow: '<path d="M19 12H5m6-6-6 6 6 6"/>',
   }
@@ -322,7 +323,10 @@
     const rate = new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
     return `
       ${pageHead('Reports', 'Compare audit results across facilities, wards, and areas.',
-        button('export', 'Export Excel', 'download', { className: 'primary', extra: disabled(!rows.length) }))}
+        `<div class="report-actions">
+          ${button('email', 'Email results', 'mail', { extra: disabled(!rows.length) })}
+          ${button('export', 'Export Excel', 'download', { className: 'primary', extra: disabled(!rows.length) })}
+        </div>`)}
       <section class="card filters" aria-label="Report filters">
         <div class="panel-header">
           ${cardTitle('filter', 'Build a table')}
@@ -347,7 +351,7 @@
         </span></p>
         ${rows.length ? `
           <div class="table-scroll" tabindex="0" role="region" aria-label="Audit results">
-            <table>
+            <table id="results-table">
               <thead><tr><th scope="col">${dimensions[filters.group]}</th><th scope="col" class="numeric">People (minimum)</th>
               <th scope="col" class="numeric">Assessed opportunities</th><th scope="col" class="numeric">${filters.metric === 'hygiene' ? 'Performed' : 'Met'}</th>
               <th scope="col" class="numeric">Rate</th><th scope="col">Status</th></tr></thead>
@@ -823,6 +827,28 @@
     notify(demo ? 'Example workspace opened.' : 'Live workspace opened.')
   }
 
+  function reportLocations() {
+    const facilityLabel = facilityById(state().settings, filters.facility)?.name
+    const locationLabel = reportAreas().find(([id]) => id === filters.area)?.[1]
+    return { facilityLabel, locationLabel }
+  }
+
+  function emailReport(trigger) {
+    const { facilityLabel, locationLabel } = reportLocations()
+    ReportEmail.open({
+      subject: `${demo ? 'Example data · ' : ''}${metrics[filters.metric]} audit results`,
+      details: [
+        `Grouped by ${dimensions[filters.group].toLowerCase()}`,
+        `Facility: ${facilityLabel || 'All facilities'} | Ward or area: ${locationLabel || 'All wards and areas'}`,
+        `Observation dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
+        `Reporting minimum: ${state().settings.minimum} people at one location in one round.`,
+        ...(['moment', 'precaution'].includes(filters.group) ? ['One observation can qualify for multiple rows.'] : []),
+      ],
+      table: document.querySelector('#results-table'),
+      trigger,
+    })
+  }
+
   async function exportReport(trigger) {
     const rows = reportRows()
     if (!rows.length) return
@@ -830,9 +856,7 @@
     trigger.disabled = true
     try {
       const { settings } = state()
-      const facilityLabel = facilityById(settings, filters.facility)?.name
-      const locationLabel = reportAreas().find(([id]) => id === filters.area)?.[1]
-      const blob = await RoundsWorkbook.workbook(rows, { ...filters, facilityLabel, locationLabel }, settings.minimum, isExample)
+      const blob = await RoundsWorkbook.workbook(rows, { ...filters, ...reportLocations() }, settings.minimum, isExample)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -872,6 +896,7 @@
         break
       case 'outcome': await recordOutcome(value); break
       case 'undo': await undoLast(); break
+      case 'email': emailReport(trigger); break
       case 'export': await exportReport(trigger); break
       case 'role':
         if (selectedRole !== value) selectedOtherRole = ''
