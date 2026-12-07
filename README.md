@@ -42,7 +42,7 @@ In either app, **Reports → Reset audit data** clears all audit results for tha
 
 ## Fluorescent Marker Audit
 
-Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, enter the facility and ward or area, add an optional room or zone, and select the surfaces you marked. Add custom surface labels as needed. Save one placement per marked spot.
+Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, enter the facility and ward or area, add an optional room or zone, and select the surfaces you marked. Add custom surface labels as needed or use **Manage custom surfaces** to remove a choice from the picker. Save one placement per marked spot.
 
 In **Check results**, find the room or surface and record whether the marker was fully removed, partly removed, still present without visible removal, or unable to be assessed. Use **Reviewed** to correct a result. **Reports** groups placements by facility, ward or area, surface, or cleaning type and exports the filtered table to Excel. The full-removal rate divides fully removed placements by assessed placements. Pending and unable-to-assess placements have separate counts.
 

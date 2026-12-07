@@ -4,6 +4,7 @@
   const storageKey = `marker-audit.v1:${new URL('.', location.href).pathname}`
   const main = document.querySelector('#main')
   const dialog = document.querySelector('#remove-dialog')
+  const surfaceDialog = document.querySelector('#surface-dialog')
   const outcomes = {
     full: 'Fully removed',
     partial: 'Partly removed',
@@ -36,6 +37,8 @@
   const html = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
   const normalize = value => value.trim().toLowerCase()
   const distinct = values => [...new Map(values.map(value => [normalize(value), value])).values()]
+  const standardSurfaces = new Set(presets.map(normalize))
+  const customSurfaces = values => distinct(values).filter(surface => !standardSurfaces.has(normalize(surface)))
   const key = (...values) => JSON.stringify(values.map(normalize))
   const locationKey = entry => key(entry.facility, entry.area, entry.room)
   const isPending = entry => entry.outcome === ''
@@ -48,26 +51,31 @@
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
   }
 
-  const emptyWorkspace = () => ({ version: 2, entries: [], locations: [], surfaces: [] })
+  const emptyWorkspace = () => ({ version: 3, entries: [], locations: [], surfaces: [] })
 
   function read() {
     const raw = localStorage.getItem(storageKey)
     if (!raw) return emptyWorkspace()
     const data = JSON.parse(raw)
-    if (![1, 2].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
+    if (![1, 2, 3].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
       !entry || ['id', 'facility', 'area', 'room', 'surface', 'type', 'placedAt', 'outcome', 'checkedAt']
         .some(field => typeof entry[field] !== 'string')
       || !Number.isFinite(Date.parse(entry.placedAt))
       || (entry.outcome && (!Object.hasOwn(outcomes, entry.outcome) || !Number.isFinite(Date.parse(entry.checkedAt)))))) {
       throw Error('Unsupported workspace')
     }
-    if (data.version === 1) return { ...emptyWorkspace(), entries: data.entries }
-    if (!Array.isArray(data.locations) || data.locations.some(location =>
+    const workspace = data.version === 1 ? { ...emptyWorkspace(), version: 1, entries: data.entries } : data
+    if (!Array.isArray(workspace.locations) || workspace.locations.some(location =>
       typeof location?.facility !== 'string' || typeof location?.area !== 'string')
-      || !Array.isArray(data.surfaces) || data.surfaces.some(surface => typeof surface !== 'string')) {
+      || !Array.isArray(workspace.surfaces) || workspace.surfaces.some(surface => typeof surface !== 'string')) {
       throw Error('Unsupported saved choices')
     }
-    return data
+    if (workspace.version === 3) return workspace
+    return {
+      ...workspace,
+      version: 3,
+      surfaces: customSurfaces([...workspace.entries.map(entry => entry.surface), ...workspace.surfaces]),
+    }
   }
 
   let storageError = false
@@ -168,7 +176,8 @@
     }
   }
 
-  const surfaceLabels = () => distinct([...workspace().surfaces, ...entries().map(entry => entry.surface), ...presets, ...selected])
+  const surfaceLabels = () => distinct([...workspace().surfaces, ...presets, ...selected])
+  const editableSurfaces = () => customSurfaces([...workspace().surfaces, ...selected])
 
   function surfaceChoices() {
     return surfaceLabels().map((surface, index) => `<button class="surface-button" type="button" id="surface-${index}"
@@ -203,6 +212,8 @@
                 <input id="new-surface" maxlength="80" placeholder="e.g. Left bed rail" value="${html(newSurface)}"></div>
               <button type="button" class="button secondary" id="custom-surface" data-action="custom">${icon('plus')} Add</button>
             </div>
+            ${editableSurfaces().length ? `<button type="button" class="subtle-action custom-surface-manager" id="manage-surfaces"
+              data-action="manage-surfaces" aria-haspopup="dialog">Manage custom surfaces</button>` : ''}
           </section>
           <div class="placement-footer">
             <span aria-live="polite">${selected.size} selected</span>
@@ -383,6 +394,7 @@
     count.textContent = pending
     document.querySelector('#example').textContent = example ? 'Back to live audit' : 'Try example data'
     if (focused) document.getElementById(focused)?.focus({ preventScroll: true })
+    if (surfaceDialog.open) renderSurfaceManager()
   }
 
   function addCustomSurface() {
@@ -399,6 +411,36 @@
     document.querySelector('#new-surface').focus()
   }
 
+  function renderSurfaceManager() {
+    const surfaces = editableSurfaces()
+    surfaceDialog.querySelector('#custom-surface-list').innerHTML = surfaces.map(surface => {
+      const name = html(surface)
+      return `<li><span>${name}</span>
+        <button type="button" class="button secondary" data-action="remove-surface" data-surface="${name}"
+          aria-label="Remove ${name} from picker">Remove</button></li>`
+    }).join('')
+    surfaceDialog.querySelector('#custom-surface-empty').hidden = surfaces.length > 0
+  }
+
+  async function removeSurface(surface) {
+    const target = normalize(surface)
+    if (standardSurfaces.has(target)) return
+    const keep = label => normalize(label) !== target
+    const saved = await change(current => {
+      current.surfaces = current.surfaces.filter(keep)
+      return true
+    })
+    const status = surfaceDialog.querySelector('#custom-surface-status')
+    if (!saved) {
+      status.textContent = 'Could not remove the surface. Try again.'
+      return
+    }
+    for (const label of selected) if (!keep(label)) selected.delete(label)
+    render()
+    status.textContent = `${surface} removed from the picker.`
+    surfaceDialog.querySelector('[data-action="remove-surface"], #surface-done')?.focus()
+  }
+
   async function place(form) {
     const data = new FormData(form)
     const context = Object.fromEntries(Object.keys(placement).map(name => [name, data.get(name).trim()]))
@@ -410,7 +452,8 @@
     if (!selected.size || !cleaningTypes.includes(context.type)) return
     const surfaces = [...selected]
     const placedAt = new Date().toISOString()
-    const saved = await change(({ entries: items, locations }) => {
+    const saved = await change(current => {
+      const { entries: items, locations } = current
       const known = [...locations, ...items]
       const facility = known.find(item => key(item.facility) === key(context.facility))
       const area = known.find(item => key(item.facility, item.area) === key(context.facility, context.area))
@@ -419,6 +462,7 @@
       const open = new Set(items.filter(item => isPending(item) && locationKey(item) === locationKey(place)).map(item => normalize(item.surface)))
       const unmarked = surfaces.filter(surface => !open.has(normalize(surface)))
       items.push(...unmarked.map(surface => ({ ...place, id: makeId(), surface, placedAt, outcome: '', checkedAt: '' })))
+      current.surfaces = customSurfaces([...current.surfaces, ...unmarked])
       return { count: unmarked.length, place }
     })
     if (!saved) return
@@ -487,9 +531,6 @@
             locations.set(id, { facility, area })
           }
           current.locations = [...locations.values()]
-          const standard = new Set(presets.map(normalize))
-          current.surfaces = distinct([...current.surfaces, ...current.entries.map(entry => entry.surface)])
-            .filter(surface => !standard.has(normalize(surface)))
           current.entries = []
           return true
         })
@@ -574,6 +615,13 @@
         render()
         break
       case 'custom': addCustomSurface(); break
+      case 'manage-surfaces':
+        surfaceDialog.querySelector('#custom-surface-status').textContent = ''
+        renderSurfaceManager()
+        surfaceDialog.showModal()
+        break
+      case 'remove-surface': await removeSurface(surface); break
+      case 'close-surface-manager': surfaceDialog.close(); break
       case 'show-pending':
       case 'show-reviewed':
         checkedView = action === 'show-reviewed'
@@ -651,6 +699,11 @@
     })
     if (removed !== null) notify(removed ? 'Placement removed.' : 'That placement changed. Check the current list.')
     render()
+  })
+
+  surfaceDialog.addEventListener('close', () => {
+    const trigger = document.querySelector('#manage-surfaces') ?? document.querySelector('#new-surface')
+    trigger?.focus({ preventScroll: true })
   })
 
   document.querySelector('.skip-link').addEventListener('click', event => {

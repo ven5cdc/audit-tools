@@ -77,6 +77,11 @@ main:focus { outline: none; }
 .surface-button[aria-pressed="true"] .surface-icon { background: var(--green); color: #fff; }
 .custom-surface { display: flex; align-items: end; gap: 8px; margin-top: 14px; }
 .custom-surface .field { flex: 1; }
+.custom-surface-manager.subtle-action { min-height: 44px; margin-top: 3px; }
+.custom-surface-list { max-height: 45vh; overflow: auto; list-style: none; padding: 0; margin: 12px 0 0; }
+.custom-surface-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.custom-surface-list li span { min-width: 0; overflow-wrap: anywhere; }
+#custom-surface-status:empty { margin: 0; }
 .placement-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--line); }
 .placement-footer > span { color: var(--muted); font-size: 13px; font-weight: 650; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 13px; border: 1px solid transparent; border-radius: 9px; font-size: 13px; font-weight: 720; text-decoration: none; white-space: nowrap; }
