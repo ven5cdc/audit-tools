@@ -1,0 +1,589 @@
+(() => {
+  'use strict'
+
+  const storageKey = `marker-audit.v1:${new URL('.', location.href).pathname}`
+  const main = document.querySelector('#main')
+  const dialog = document.querySelector('#remove-dialog')
+  const outcomes = {
+    full: 'Fully removed',
+    partial: 'Partly removed',
+    remaining: 'Not removed',
+    unable: 'Unable to assess',
+  }
+  const cleaningTypes = ['Unspecified', 'Routine', 'Terminal', 'Other']
+  const presets = [
+    'Bed rail', 'Overbed table', 'Call button', 'Door handle', 'Light switch', 'Sink faucet',
+    'Toilet flush handle', 'Grab bar', 'Chair armrest', 'Bed controls', 'Bathroom door handle', 'Countertop',
+  ]
+  const groups = { area: 'Ward or area', facility: 'Facility', surface: 'Surface', type: 'Cleaning type' }
+  const labels = { mark: 'Mark surfaces', check: 'Check results', reports: 'Reports' }
+  const icons = {
+    mark: '<path d="M4 12h8m-4-4v8m6-9h6m-3-3v6m-3 7h6m-3-3v6"/>',
+    check: '<rect x="5" y="4" width="14" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+    report: '<path d="M4 4v16h16M9 15v-4m4 4V7m4 8v-6"/>',
+    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
+    pin: '<path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/>',
+    full: '<path d="m5 12 4 4L19 6"/>',
+    partial: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>',
+    remaining: '<path d="m7 7 10 10M17 7 7 17"/>',
+    unable: '<circle cx="12" cy="12" r="8"/><path d="M10 9a2 2 0 1 1 3 2c-1 .5-1 1.2-1 2m0 2.5h.01"/>',
+  }
+  const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`
+  const html = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
+  const normalize = value => value.trim().toLowerCase()
+  const distinct = values => [...new Map(values.map(value => [normalize(value), value])).values()]
+  const key = (...values) => JSON.stringify(values.map(normalize))
+  const locationKey = entry => key(entry.facility, entry.area, entry.room)
+  const isPending = entry => entry.outcome === ''
+  const makeId = () => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join('-')
+  const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
+  const dateLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+  const dateTimeLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const dateKey = stamp => {
+    const date = new Date(stamp)
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+  }
+
+  function read(fallback = []) {
+    const raw = localStorage.getItem(storageKey)
+    if (!raw) return fallback
+    const data = JSON.parse(raw)
+    if (data.version !== 1 || !Array.isArray(data.entries) || data.entries.some(entry =>
+      !entry || ['id', 'facility', 'area', 'room', 'surface', 'type', 'placedAt', 'outcome', 'checkedAt']
+        .some(field => typeof entry[field] !== 'string')
+      || !Number.isFinite(Date.parse(entry.placedAt))
+      || (entry.outcome && (!Object.hasOwn(outcomes, entry.outcome) || !Number.isFinite(Date.parse(entry.checkedAt)))))) {
+      throw Error('Unsupported workspace')
+    }
+    return data.entries
+  }
+
+  let storageError = false
+  function openWorkspace() {
+    try {
+      const items = read()
+      storageError = false
+      return items
+    } catch {
+      storageError = true
+      return []
+    }
+  }
+
+  let live = openWorkspace()
+  let example = null
+  let busy = false
+  let toastTimer
+  let removeId
+  let checkedView = false
+  let query = ''
+  let filters = { group: 'area', facility: '', area: '', from: '', to: '' }
+  const entries = () => example ?? live
+  let placement = placementDefaults()
+  let selected = new Set()
+  let newSurface = ''
+
+  function placementDefaults() {
+    const last = entries().at(-1)
+    return { facility: last?.facility ?? '', area: last?.area ?? '', room: last?.room ?? '', type: last?.type ?? 'Unspecified' }
+  }
+
+  function notify(message) {
+    clearTimeout(toastTimer)
+    const toast = document.querySelector('#toast')
+    toast.textContent = message
+    toastTimer = setTimeout(() => { toast.textContent = '' }, 4500)
+  }
+
+  async function change(update) {
+    if (busy || (storageError && !example)) return null
+    busy = true
+    try {
+      if (example) return update(example)
+      const save = () => {
+        const current = read(live.slice())
+        const result = update(current)
+        localStorage.setItem(storageKey, JSON.stringify({ version: 1, entries: current }))
+        live = current
+        return result
+      }
+      return navigator.locks ? await navigator.locks.request(storageKey, save) : save()
+    } catch {
+      notify('Could not save. Check browser storage and try again.')
+      return null
+    } finally {
+      busy = false
+    }
+  }
+
+  const view = () => Object.hasOwn(labels, location.hash.slice(1)) ? location.hash.slice(1) : 'mark'
+  const option = (value, label, current) => `<option value="${html(value)}"${value === current ? ' selected' : ''}>${html(label)}</option>`
+  const options = (values, current) => values.map(value => option(value, value, current)).join('')
+  const areaName = entry => entry.area + ' · ' + entry.facility
+
+  function heading(title, description, action = '') {
+    return `<header class="page-heading"><div>
+      ${example ? '<span class="example-label">Example data</span>' : ''}
+      <h1>${title}</h1><p>${description}</p></div>${action}</header>`
+  }
+
+  function textField(name, label, suggestions, placeholder, required = true) {
+    return `<div class="field"><label for="place-${name}">${label}</label>
+      <input id="place-${name}" name="${name}" maxlength="80" value="${html(placement[name])}" placeholder="${placeholder}"
+        list="saved-${name}" autocomplete="off"${required ? ' required' : ''}>
+      <datalist id="saved-${name}">${options(suggestions)}</datalist>
+    </div>`
+  }
+
+  function locationSuggestions() {
+    const current = entries()
+    const local = current.filter(entry => normalize(entry.facility) === normalize(placement.facility))
+    return {
+      facility: distinct(current.map(entry => entry.facility)),
+      area: distinct(local.map(entry => entry.area)),
+      room: distinct(local.filter(entry => normalize(entry.area) === normalize(placement.area)).map(entry => entry.room).filter(Boolean)),
+    }
+  }
+
+  function surfaceChoices() {
+    const choices = distinct([...entries().map(entry => entry.surface), ...presets, ...selected])
+    return choices.map((surface, index) => `<button class="surface-button" type="button" id="surface-${index}"
+      data-action="surface" data-surface="${html(surface)}" aria-pressed="${selected.has(surface)}">
+      <span class="surface-icon">${icon(selected.has(surface) ? 'full' : 'plus')}</span>${html(surface)}
+    </button>`).join('')
+  }
+
+  function markView() {
+    const { facility, area, room } = locationSuggestions()
+    const recent = entries().slice(-4).reverse()
+    const pending = entries().filter(isPending).length
+    return heading('Mark surfaces', 'Record the surfaces you mark before cleaning.')
+      + `<div class="mark-layout">
+        <form class="card placement" id="placement-form">
+          <section aria-labelledby="location-heading">
+            <div class="card-heading"><span class="section-icon">${icon('pin')}</span><h2 id="location-heading">Placement location</h2></div>
+            <div class="placement-fields">
+              ${textField('facility', 'Facility', facility, 'Facility name')}
+              ${textField('area', 'Ward or area', area, 'e.g. East wing')}
+              ${textField('room', 'Room or zone (optional)', room, 'e.g. Room 204', false)}
+              <div class="field"><label for="place-type">Cleaning type</label>
+                <select id="place-type" name="type">${options(cleaningTypes, placement.type)}</select></div>
+            </div>
+          </section>
+          <section class="surface-chooser" aria-labelledby="surfaces-heading">
+            <div class="card-heading"><span class="section-icon">${icon('mark')}</span><div>
+              <h2 id="surfaces-heading">Surfaces marked</h2><p>Select each spot you marked at this location.</p></div></div>
+            <div class="surface-grid">${surfaceChoices()}</div>
+            <div class="custom-surface">
+              <div class="field"><label for="new-surface">Custom surface</label>
+                <input id="new-surface" maxlength="80" placeholder="e.g. Left bed rail" value="${html(newSurface)}"></div>
+              <button type="button" class="button secondary" id="custom-surface" data-action="custom">${icon('plus')} Add</button>
+            </div>
+          </section>
+          <div class="placement-footer">
+            <span aria-live="polite">${selected.size} selected</span>
+            <button type="submit" id="save-placement" class="button primary"${!selected.size || (storageError && !example) ? ' disabled' : ''}>
+              Save ${selected.size === 1 ? '1 placement' : selected.size ? `${selected.size} placements` : 'placements'}${icon('arrow')}</button>
+          </div>
+        </form>
+        <aside class="card recent" aria-labelledby="recent-heading">
+          <div class="card-heading"><span class="section-icon">${icon('check')}</span><h2 id="recent-heading">Recently marked</h2></div>
+          ${recent.length ? `<ul>${recent.map(entry => `<li><strong>${html(entry.surface)}</strong>
+            <span>${html(entry.room ? `${entry.area} · ${entry.room}` : entry.area)} · ${dateLabel.format(new Date(entry.placedAt))}</span></li>`).join('')}</ul>`
+            : '<p class="quiet">Saved placements appear here.</p>'}
+          <a class="next-link" href="#check">Check results${pending ? ` <span class="small-count">${pending}</span>` : ''}${icon('arrow')}</a>
+        </aside>
+      </div>`
+  }
+
+  function outcomeCard(entry, readonly) {
+    const entryId = html(entry.id)
+    return `<li class="surface-review">
+      <div class="surface-review-title">
+        <div><h3>${html(entry.surface)}</h3><p>Marked ${dateTimeLabel.format(new Date(entry.placedAt))}
+          ${entry.type === 'Unspecified' ? '' : `· ${html(entry.type)} cleaning`}</p>
+          ${isPending(entry) ? '' : `<p>Checked ${dateTimeLabel.format(new Date(entry.checkedAt))}</p>`}</div>
+        ${isPending(entry) ? '' : `<span class="result-tag ${entry.outcome}">${html(outcomes[entry.outcome])}</span>`}
+      </div>
+      <div class="outcome-buttons" role="group" aria-label="${html(`Result for ${entry.surface}`)}">
+        ${Object.entries(outcomes).map(([id, label]) => `<button type="button" class="outcome ${id}" data-action="result"
+          data-id="${entryId}" data-outcome="${id}" aria-pressed="${entry.outcome === id}"${readonly ? ' disabled' : ''}>
+          ${icon(id)}${label}</button>`).join('')}
+      </div>
+      <button type="button" class="subtle-action" data-action="${isPending(entry) ? 'ask-remove' : 'pending'}"
+        data-id="${entryId}"${readonly ? ' disabled' : ''}>${isPending(entry) ? 'Remove placement' : 'Return to pending'}</button>
+    </li>`
+  }
+
+  function queue() {
+    const locations = new Map()
+    const phrase = normalize(query)
+    const matching = entries().filter(entry => isPending(entry) !== checkedView && normalize(
+      `${entry.facility} ${entry.area} ${entry.room} ${entry.surface} ${entry.type}`).includes(phrase))
+    if (checkedView) matching.sort((a, b) => b.checkedAt.localeCompare(a.checkedAt))
+    for (const entry of matching) {
+      const id = locationKey(entry)
+      if (!locations.has(id)) locations.set(id, [])
+      locations.get(id).push(entry)
+    }
+    if (!locations.size) return `<div class="card blank">
+      <span class="section-icon">${icon('check')}</span>
+      <h2>${phrase ? 'No matching placements' : checkedView ? 'No results recorded yet' : 'Nothing waiting to be checked'}</h2>
+      ${phrase ? '<p>Try a different location or surface.</p>' : checkedView
+        ? '<p>Check a pending placement to record a result.</p>'
+        : '<a class="button primary" href="#mark">Mark surfaces</a>'}</div>`
+    return [...locations.values()].map(items => {
+      const { facility, area, room } = items[0]
+      return `<section class="card location-group">
+        <header class="location-header"><span class="section-icon">${icon('pin')}</span>
+          <div><h2>${html(room || area)}</h2><p>${html(room ? `${area} · ${facility}` : facility)}</p></div>
+          <span class="small-count">${items.length} ${checkedView ? 'checked' : 'pending'}</span>
+        </header>
+        <ul>${items.map(entry => outcomeCard(entry, storageError && !example)).join('')}</ul>
+      </section>`
+    }).join('')
+  }
+
+  function checkView() {
+    const pending = entries().filter(isPending).length
+    return heading('Check results', 'Revisit marked spots after cleaning and record what remains.',
+      `<a class="button secondary" href="#mark">${icon('plus')} Mark surfaces</a>`)
+      + `<div class="queue-toolbar">
+        <div class="segment" role="group" aria-label="Placement status">
+          <button type="button" id="show-pending" data-action="show-pending" aria-pressed="${!checkedView}">Pending <span>${pending}</span></button>
+          <button type="button" id="show-reviewed" data-action="show-reviewed" aria-pressed="${checkedView}">Reviewed <span>${entries().length - pending}</span></button>
+        </div>
+        <div class="field queue-search"><label class="sr-only" for="queue-search">Filter by location or surface</label>
+          <input type="search" id="queue-search" placeholder="Find a room or surface" value="${html(query)}"></div>
+      </div><div id="queue-results">${queue()}</div>`
+  }
+
+  function tallies(items) {
+    const totals = { placed: items.length, assessed: 0, full: 0, partial: 0, remaining: 0, unable: 0, pending: 0 }
+    for (const entry of items) totals[entry.outcome || 'pending']++
+    totals.assessed = totals.full + totals.partial + totals.remaining
+    return { ...totals, rate: totals.assessed ? totals.full / totals.assessed : null }
+  }
+
+  function reportData() {
+    const invalid = Boolean(filters.from && filters.to && filters.from > filters.to)
+    const matches = invalid ? [] : entries().filter(entry => {
+      if (filters.facility && key(entry.facility) !== filters.facility) return false
+      if (filters.area && key(entry.facility, entry.area) !== filters.area) return false
+      const date = dateKey(entry.placedAt)
+      return (!filters.from || date >= filters.from) && (!filters.to || date <= filters.to)
+    })
+    const buckets = new Map()
+    for (const entry of matches) {
+      const id = filters.group === 'area' ? key(entry.facility, entry.area) : key(entry[filters.group])
+      const name = filters.group === 'area' ? (filters.facility ? entry.area : areaName(entry)) : entry[filters.group]
+      if (!buckets.has(id)) buckets.set(id, { name, items: [] })
+      buckets.get(id).items.push(entry)
+    }
+    const rows = [...buckets.values()].map(({ name, items }) => ({ name, ...tallies(items) }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+    return { invalid, rows, total: tallies(matches) }
+  }
+
+  const columns = ['Placed', 'Assessed', 'Fully removed', 'Partly removed', 'Not removed', 'Unable to assess', 'Pending', 'Full removal %']
+  const rowValues = row => [row.placed, row.assessed, row.full, row.partial, row.remaining, row.unable, row.pending]
+  const rateLabel = rate => rate === null ? '—' : percent.format(rate)
+
+  function reportTable(rows) {
+    return `<div class="table-scroll" role="region" aria-label="Marker audit report" tabindex="0"><table>
+      <thead><tr><th scope="col">${groups[filters.group]}</th>${columns.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(row => `<tr><th scope="row">${html(row.name)}</th>
+        ${rowValues(row).map(value => `<td>${value}</td>`).join('')}<td class="rate-cell">${rateLabel(row.rate)}</td></tr>`).join('')}</tbody>
+    </table></div>`
+  }
+
+  function reportSelect(name, label, choices) {
+    return `<div class="field"><label for="filter-${name}">${label}</label><select id="filter-${name}" data-filter="${name}">
+      ${choices.map(([value, text]) => option(value, text, filters[name])).join('')}</select></div>`
+  }
+
+  function reportView() {
+    const facilities = distinct(entries().map(entry => entry.facility)).sort((a, b) => a.localeCompare(b))
+    if (filters.facility && !facilities.some(name => key(name) === filters.facility)) filters.facility = ''
+    const areas = new Map()
+    for (const entry of entries()) {
+      if (filters.facility && key(entry.facility) !== filters.facility) continue
+      areas.set(key(entry.facility, entry.area), filters.facility ? entry.area : areaName(entry))
+    }
+    if (filters.area && !areas.has(filters.area)) filters.area = ''
+    const { invalid, rows, total } = reportData()
+    return heading('Reports', 'Compare marker removal across facilities, wards, and surfaces.',
+      `<button type="button" class="button primary" id="export" data-action="export"${!rows.length ? ' disabled' : ''}>${icon('download')} Export Excel</button>`)
+      + `<section class="card report-filters" aria-label="Report filters">
+        ${reportSelect('group', 'Group by', Object.entries(groups))}
+        ${reportSelect('facility', 'Facility', [['', 'All facilities'], ...facilities.map(name => [key(name), name])])}
+        ${reportSelect('area', 'Ward or area', [['', 'All wards and areas'], ...[...areas].sort((a, b) => a[1].localeCompare(b[1]))])}
+        <div class="field"><label for="filter-from">Placed from</label><input id="filter-from" type="date" data-filter="from" value="${html(filters.from)}"></div>
+        <div class="field"><label for="filter-to">Placed through</label><input id="filter-to" type="date" data-filter="to" value="${html(filters.to)}"></div>
+      </section>
+      ${invalid ? '<p class="alert" role="alert">Choose an end date on or after the start date.</p>' : ''}
+      ${rows.length ? `<section class="report-metrics" aria-label="Results summary">
+        <div class="card stat"><span>Placements</span><strong>${total.placed}</strong><p>${total.pending} pending</p></div>
+        <div class="card stat"><span>Assessed</span><strong>${total.assessed}</strong><p>${total.unable} unable to assess</p></div>
+        <div class="card stat removal-stat"><span>Fully removed</span><strong>${rateLabel(total.rate)}</strong><p>${total.full} of ${total.assessed} assessed</p></div>
+      </section>` : ''}
+      <section class="card report-results" aria-labelledby="results-heading">
+        <div class="report-heading"><h2 id="results-heading">Removal by ${groups[filters.group].toLowerCase()}</h2>
+          <p>Full removal % = fully removed ÷ assessed. Pending and unable-to-assess placements are counted separately.</p></div>
+        ${rows.length ? reportTable(rows) : '<div class="report-empty">No placements match these filters.</div>'}
+        <p class="report-foot">This report measures removal of markers from the spots checked.
+          <a href="https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html">CDC cleaning monitoring guidance</a></p>
+      </section>`
+  }
+
+  function render() {
+    const focused = main.contains(document.activeElement) ? document.activeElement.id : ''
+    const current = view()
+    document.title = `${labels[current]} · Fluorescent Marker Audit`
+    main.innerHTML = (storageError && !example ? '<p class="alert" role="alert">This browser could not read the saved workspace. Live entry is paused.</p>' : '')
+      + { mark: markView, check: checkView, reports: reportView }[current]()
+    for (const link of document.querySelectorAll('[data-view]')) {
+      if (link.dataset.view === current) link.setAttribute('aria-current', 'page')
+      else link.removeAttribute('aria-current')
+    }
+    const pending = entries().filter(isPending).length
+    const count = document.querySelector('#pending-count')
+    count.hidden = !pending
+    count.textContent = pending
+    document.querySelector('#example').textContent = example ? 'Back to live audit' : 'Try example data'
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true })
+  }
+
+  function addCustomSurface() {
+    const value = newSurface.trim()
+    if (!value) {
+      document.querySelector('#new-surface').focus()
+      return
+    }
+    const surface = distinct([...entries().map(entry => entry.surface), ...presets, ...selected])
+      .find(item => normalize(item) === normalize(value)) ?? value
+    selected.add(surface)
+    newSurface = ''
+    render()
+    document.querySelector('#new-surface').focus()
+  }
+
+  async function place(form) {
+    const data = new FormData(form)
+    const context = Object.fromEntries(Object.keys(placement).map(name => [name, data.get(name).trim()]))
+    if (!context.facility || !context.area) {
+      notify('Enter the facility and ward or area.')
+      document.getElementById(context.facility ? 'place-area' : 'place-facility').focus()
+      return
+    }
+    if (!selected.size || !cleaningTypes.includes(context.type)) return
+    const surfaces = [...selected]
+    const placedAt = new Date().toISOString()
+    const saved = await change(items => {
+      const facility = items.find(item => key(item.facility) === key(context.facility))
+      const area = items.find(item => key(item.facility, item.area) === key(context.facility, context.area))
+      const room = items.find(item => locationKey(item) === locationKey(context))
+      const place = { ...context, facility: facility?.facility ?? context.facility, area: area?.area ?? context.area, room: room?.room ?? context.room }
+      const open = new Set(items.filter(item => isPending(item) && locationKey(item) === locationKey(place)).map(item => normalize(item.surface)))
+      const unmarked = surfaces.filter(surface => !open.has(normalize(surface)))
+      items.push(...unmarked.map(surface => ({ ...place, id: makeId(), surface, placedAt, outcome: '', checkedAt: '' })))
+      return { count: unmarked.length, place }
+    })
+    if (!saved) return
+    selected.clear()
+    placement = saved.place
+    render()
+    const skipped = surfaces.length - saved.count
+    notify(`${saved.count} ${saved.count === 1 ? 'placement' : 'placements'} saved.${skipped ? ` ${skipped} already pending at this location.` : ''}`)
+  }
+
+  async function check(id, outcome) {
+    const updated = await change(items => {
+      const index = items.findIndex(entry => entry.id === id)
+      if (index < 0) return false
+      const entry = items[index]
+      if (outcome === '' && items.some(item => item.id !== id && isPending(item)
+        && locationKey(item) === locationKey(entry) && normalize(item.surface) === normalize(entry.surface))) return false
+      items[index] = { ...entry, outcome, checkedAt: outcome ? new Date().toISOString() : '' }
+      return true
+    })
+    if (updated === null) return
+    if (!updated) {
+      notify('That placement changed. Check the current list and try again.')
+      render()
+      return
+    }
+    render()
+    notify(outcome ? `${outcomes[outcome]} recorded.` : 'Placement returned to pending.')
+    if (view() === 'check' && !checkedView) document.querySelector('#queue-results [data-action="result"]')?.focus({ preventScroll: true })
+  }
+
+  function exampleData() {
+    const fixture = [
+      ['Example Hospital', 'West wing', 'Room 204', 'Routine', ['full', 'partial', 'full', 'remaining', 'full', '']],
+      ['Example Hospital', 'East wing', 'Room 118', 'Terminal', ['full', 'full', 'full', 'unable', 'full', '']],
+      ['Example Care Center', 'Short stay', 'Room 16', 'Routine', ['partial', 'full', 'remaining', 'full', 'partial', '']],
+    ]
+    const now = Date.now()
+    return fixture.flatMap(([facility, area, room, type, results], index) => {
+      const placedAt = new Date(now - (index + 1) * 86400000).toISOString()
+      const checkedAt = new Date(now - (index + 1) * 86400000 + 3600000).toISOString()
+      return results.map((outcome, surface) => ({
+        id: makeId(), facility, area, room, type, surface: presets[surface], placedAt, outcome, checkedAt: outcome ? checkedAt : '',
+      }))
+    })
+  }
+
+  async function exportReport(trigger) {
+    const { rows } = reportData()
+    if (!rows.length) return
+    trigger.disabled = true
+    try {
+      const blob = await RoundsWorkbook.table({
+        notes: [
+          `Fluorescent Marker Audit${example ? ' | EXAMPLE DATA' : ''}`,
+          `Facility: ${document.querySelector('#filter-facility').selectedOptions[0].text} | Ward or area: ${document.querySelector('#filter-area').selectedOptions[0].text}`,
+          `Placement dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
+          'Full removal % = fully removed ÷ assessed. Pending and unable-to-assess placements are counted separately.',
+        ],
+        headers: [groups[filters.group], ...columns],
+        rows: rows.map(row => [row.name, ...rowValues(row), row.rate]),
+        widths: [38, 12, 12, 17, 17, 15, 20, 12, 18],
+        percentColumn: 8,
+      })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `fluorescent-marker-audit-${example ? 'example-' : ''}${dateKey(Date.now())}.xlsx`
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      notify('Excel report downloaded.')
+    } catch {
+      notify('Could not create the Excel report. Try again.')
+    } finally {
+      trigger.disabled = false
+    }
+  }
+
+  document.addEventListener('click', async event => {
+    const button = event.target.closest('button[data-action]')
+    if (!button || button.disabled || busy) return
+    const { action, surface, id, outcome } = button.dataset
+    switch (action) {
+      case 'example':
+        example = example ? null : exampleData()
+        placement = placementDefaults()
+        selected.clear()
+        newSurface = ''
+        checkedView = false
+        query = ''
+        filters = { group: 'area', facility: '', area: '', from: '', to: '' }
+        render()
+        break
+      case 'surface':
+        if (selected.has(surface)) selected.delete(surface)
+        else selected.add(surface)
+        render()
+        break
+      case 'custom': addCustomSurface(); break
+      case 'show-pending':
+      case 'show-reviewed':
+        checkedView = action === 'show-reviewed'
+        render()
+        break
+      case 'result':
+        if (Object.hasOwn(outcomes, outcome)) await check(id, outcome)
+        break
+      case 'pending': await check(id, ''); break
+      case 'ask-remove': {
+        const entry = entries().find(item => item.id === id)
+        if (!entry || !isPending(entry)) return
+        removeId = id
+        dialog.returnValue = ''
+        document.querySelector('#remove-detail').textContent = `${entry.surface} · ${entry.room ? `${entry.room} · ` : ''}${areaName(entry)}`
+        dialog.showModal()
+        break
+      }
+      case 'export': await exportReport(button); break
+    }
+  })
+
+  document.addEventListener('input', event => {
+    const { id, name, value } = event.target
+    if (id === 'queue-search') {
+      query = value
+      document.querySelector('#queue-results').innerHTML = queue()
+    } else if (id === 'new-surface') {
+      newSurface = value
+    } else if (id.startsWith('place-') && Object.hasOwn(placement, name)) {
+      if (normalize(placement[name]) !== normalize(value)) {
+        const downstream = { facility: ['area', 'room'], area: ['room'] }[name] ?? []
+        for (const field of downstream) {
+          placement[field] = ''
+          document.querySelector(`#place-${field}`).value = ''
+        }
+      }
+      placement[name] = value
+      const suggestions = locationSuggestions()
+      for (const field of ['area', 'room']) document.querySelector(`#saved-${field}`).innerHTML = options(suggestions[field])
+    }
+  })
+
+  document.addEventListener('change', event => {
+    const { filter } = event.target.dataset
+    if (!Object.hasOwn(filters, filter)) return
+    filters[filter] = event.target.value
+    if (filter === 'facility') filters.area = ''
+    render()
+  })
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && event.target.id === 'new-surface') {
+      event.preventDefault()
+      addCustomSurface()
+    }
+  })
+
+  document.addEventListener('submit', async event => {
+    if (event.target.id !== 'placement-form') return
+    event.preventDefault()
+    await place(event.target)
+  })
+
+  dialog.addEventListener('close', async () => {
+    if (dialog.returnValue !== 'remove') return
+    const id = removeId
+    const removed = await change(items => {
+      const index = items.findIndex(entry => entry.id === id && isPending(entry))
+      if (index < 0) return false
+      items.splice(index, 1)
+      return true
+    })
+    if (removed !== null) notify(removed ? 'Placement removed.' : 'That placement changed. Check the current list.')
+    render()
+  })
+
+  document.querySelector('.skip-link').addEventListener('click', event => {
+    event.preventDefault()
+    main.focus()
+    main.scrollIntoView()
+  })
+  window.addEventListener('hashchange', () => {
+    render()
+    if (location.hash !== '#main') {
+      main.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    }
+  })
+  window.addEventListener('storage', event => {
+    if (event.key !== storageKey && event.key !== null) return
+    live = openWorkspace()
+    if (!example) render()
+  })
+  for (const element of document.querySelectorAll('[data-icon]')) element.innerHTML = icon(element.dataset.icon)
+  render()
+})()

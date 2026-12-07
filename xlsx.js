@@ -1,7 +1,6 @@
 (() => {
   'use strict'
 
-  const { dimensions, metrics } = RoundsModel
   const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
   const spreadsheet = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
   const prolog = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -12,12 +11,12 @@
       .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   }
 
-  function row(index, values, style = 0) {
+  function row(index, values, style = 0, percentColumn = -1) {
     const cells = values.map((value, column) => {
-      const ref = 'ABCDEF'[column] + index
+      const ref = String.fromCharCode(65 + column) + index
       if (value === null) return ''
       if (typeof value === 'number') {
-        return `<c r="${ref}" s="${column === 4 ? 3 : 0}"><v>${value}</v></c>`
+        return `<c r="${ref}" s="${column === percentColumn ? 3 : 0}"><v>${value}</v></c>`
       }
       return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
     })
@@ -48,7 +47,7 @@
       <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
     </styleSheet>`
 
-  async function workbook(rows, filters, minimum, demo) {
+  async function table({ notes, headers, rows, widths, percentColumn }) {
     const zip = new JSZip()
     const add = (path, xml) => zip.file(path, prolog + xml.trim())
     add('[Content_Types].xml', `
@@ -67,35 +66,43 @@
     add('xl/workbook.xml', `<workbook xmlns="${spreadsheet}" xmlns:r="${office}"><sheets><sheet name="Audit report" sheetId="1" r:id="rId1"/></sheets></workbook>`)
     add('xl/styles.xml', styles)
 
-    const header = [
-      row(1, [`Rounds Audit | ${metrics[filters.metric]}${demo ? ' | EXAMPLE DATA' : ''}`], 1),
-      row(2, [`Facility: ${filters.facilityLabel || 'All facilities'}  |  Ward or area: ${filters.locationLabel || 'All wards and areas'}`]),
-      row(3, [`Minimum: ${minimum} people with assessed opportunities at one location in a round per group.`]),
-      row(4, ['People shown is the largest verified headcount from one location in a round. Rate = successful actions ÷ assessed opportunities.']),
-      row(5, [['moment', 'precaution'].includes(filters.group)
-        ? 'An opportunity can appear in multiple rows. Do not sum those rows.'
-        : 'Use these results for group-level quality improvement.']),
-      row(6, [`Dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`]),
-      row(7, [dimensions[filters.group], 'People (minimum)', 'Assessed opportunities', filters.metric === 'hygiene' ? 'Performed' : 'Met', 'Rate', 'Status'], 2),
-    ]
-    const body = rows.map((entry, index) => row(index + 8, entry.hidden
-      ? [entry.name, null, null, null, null, entry.status]
-      : [entry.name, entry.people, entry.total, entry.met, entry.rate, 'Reportable']))
+    const headerRow = notes.length + 1
+    const header = notes.map((note, index) => row(index + 1, [note], index === 0 ? 1 : 0))
+    header.push(row(headerRow, headers, 2))
+    const body = rows.map((values, index) => row(index + headerRow + 1, values, 0, percentColumn))
     add('xl/worksheets/sheet1.xml', `
       <worksheet xmlns="${spreadsheet}">
-        <sheetViews><sheetView workbookViewId="0"><pane ySplit="7" topLeftCell="A8" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+        <sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
         <cols>
-          <col min="1" max="1" width="43" customWidth="1"/>
-          <col min="2" max="2" width="20" customWidth="1"/>
-          <col min="3" max="3" width="24" customWidth="1"/>
-          <col min="4" max="5" width="14" customWidth="1"/>
-          <col min="6" max="6" width="20" customWidth="1"/>
+          ${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join('')}
         </cols>
         <sheetData>${header.join('')}${body.join('')}</sheetData>
-        <autoFilter ref="A7:F${7 + body.length}"/>
+        <autoFilter ref="A${headerRow}:${String.fromCharCode(64 + headers.length)}${headerRow + body.length}"/>
       </worksheet>`)
     return zip.generateAsync({ type: 'blob', mimeType: mime, compression: 'DEFLATE' })
   }
 
-  globalThis.RoundsWorkbook = { workbook }
+  function workbook(rows, filters, minimum, demo) {
+    const { dimensions, metrics } = RoundsModel
+    return table({
+      notes: [
+        `Rounds Audit | ${metrics[filters.metric]}${demo ? ' | EXAMPLE DATA' : ''}`,
+        `Facility: ${filters.facilityLabel || 'All facilities'}  |  Ward or area: ${filters.locationLabel || 'All wards and areas'}`,
+        `Minimum: ${minimum} people with assessed opportunities at one location in a round per group.`,
+        'People shown is the largest verified headcount from one location in a round. Rate = successful actions ÷ assessed opportunities.',
+        ['moment', 'precaution'].includes(filters.group)
+          ? 'An opportunity can appear in multiple rows. Do not sum those rows.'
+          : 'Use these results for group-level quality improvement.',
+        `Dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
+      ],
+      headers: [dimensions[filters.group], 'People (minimum)', 'Assessed opportunities', filters.metric === 'hygiene' ? 'Performed' : 'Met', 'Rate', 'Status'],
+      rows: rows.map(entry => entry.hidden
+        ? [entry.name, null, null, null, null, entry.status]
+        : [entry.name, entry.people, entry.total, entry.met, entry.rate, 'Reportable']),
+      widths: [43, 20, 24, 14, 14, 20],
+      percentColumn: 4,
+    })
+  }
+
+  globalThis.RoundsWorkbook = { workbook, table }
 })()

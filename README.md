@@ -36,6 +36,14 @@ Live observations and settings are stored in the current browser profile for the
 
 Each browser profile has its own dataset. Export reports you need to keep before clearing site data or changing browsers or hosting URLs. Excel exports cannot be imported as source observations. Review intended report audiences and overlapping filters before sharing results, since small-group suppression cannot remove what readers may infer from other reports or outside knowledge.
 
+## Fluorescent Marker Audit
+
+Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, enter the facility and ward or area, add an optional room or zone, and select the surfaces you marked. Add custom surface labels as needed. Save one placement per marked spot.
+
+In **Check results**, find the room or surface and record whether the marker was fully removed, partly removed, still present without visible removal, or unable to be assessed. Use **Reviewed** to correct a result. **Reports** groups placements by facility, ward or area, surface, or cleaning type and exports the filtered table to Excel. The full-removal rate divides fully removed placements by assessed placements. Pending and unable-to-assess placements have separate counts.
+
+The audit is saved in the current browser. **Try example data** opens a practice workspace. The report measures marker removal on checked spots. [CDC environmental cleaning monitoring guidance](https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html)
+
 ## Case Tracker
 
 Open the [Case Tracker](case-tracker.html) and select **Upload CSV** to view patient movement timelines, overlapping stays, and shared locations. The tracker processes the file in the browser and keeps transmission notes in that browser profile. Download a timeline PNG, CSV tables, or a standalone HTML copy. The HTML copy contains all imported rows and notes for those patients.
