@@ -181,6 +181,8 @@ tbody th { text-align: left; }
 .facility-list { margin: 0; padding: 0; list-style: none; }
 .facility-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
 .facility-list li div { min-width: 0; overflow-wrap: anywhere; }
+.facility-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.list-default { margin-top: 4px; font-size: 12px; }
 .facility-list small { display: block; color: var(--muted); font-size: 12px; }
 .config-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .config-grid textarea { min-height: 126px; resize: vertical; }

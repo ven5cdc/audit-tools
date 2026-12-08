@@ -40,9 +40,13 @@ Each browser profile has its own dataset. Export reports you need to keep before
 
 In either app, **Reports → Reset audit data** clears all audit results for that app in the current browser after confirmation. Reuse your Hand Hygiene facility presets, roles, and reporting settings, or the Marker Audit facility, ward, and surface choices, for your next audit.
 
+In Hand Hygiene, **Settings → Facilities and locations** lets you remove a facility from the audit picker or edit its wards. In **Observation lists**, use **Use defaults** for an individual list and choose **Save lists** to apply it. Previously recorded locations and labels are available in reports.
+
 ## Fluorescent Marker Audit
 
 Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, enter the facility and ward or area, add an optional room or zone, and select the surfaces you marked. Add custom surface labels as needed or use **Manage custom surfaces** to remove a choice from the picker. Save one placement per marked spot.
+
+In **Mark surfaces → Manage saved locations**, remove a facility, ward, room, or all location suggestions. **Manage custom surfaces** also lets you clear all custom surface choices. Report groups still use the locations and surfaces recorded on each placement.
 
 In **Check results**, find the room or surface and record whether the marker was fully removed, partly removed, still present without visible removal, or unable to be assessed. Use **Reviewed** to correct a result. **Reports** groups placements by facility, ward or area, surface, or cleaning type and exports the filtered table to Excel. The full-removal rate divides fully removed placements by assessed placements. Pending and unable-to-assess placements have separate counts.
 

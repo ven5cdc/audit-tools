@@ -117,7 +117,7 @@
   }
 
   function setup() {
-    return { version: 4, settings: structuredClone(defaults), round: round(), observations: [], headcounts: [] }
+    return { version: 5, settings: structuredClone(defaults), round: round(), observations: [], headcounts: [] }
   }
 
   const areaKey = (facilityId, area) => JSON.stringify([facilityId, area])
@@ -142,23 +142,23 @@
     if (!data.settings || !data.round || !Array.isArray(data.observations)) throw new Error('Unsupported workspace')
     const settings = Array.isArray(data.settings.otherRoles)
       ? data.settings : { ...data.settings, otherRoles: [...defaults.otherRoles] }
-    if (Array.isArray(data.settings.facilities) && data.settings.facilities.length) {
+    if (Array.isArray(settings.facilities) && (settings.facilities.length || data.version === 5)) {
       if (Array.isArray(data.headcounts)) {
-        if (data.version === 4) return { ...data, settings }
+        if (data.version === 4 || data.version === 5) return { ...data, version: 5, settings }
         if (data.version === 3) return {
-          ...data, version: 4, settings, headcounts: restoreHeadcounts(data.observations, data.headcounts),
+          ...data, version: 5, settings, headcounts: restoreHeadcounts(data.observations, data.headcounts),
         }
       }
       if (data.version === 2) {
         const { id, facilityId, area } = data.round
-        return { ...data, version: 4, settings, round: { id, facilityId, area }, headcounts: [] }
+        return { ...data, version: 5, settings, round: { id, facilityId, area }, headcounts: [] }
       }
     }
     if (data.version !== 1 || !Array.isArray(data.settings.areas)) throw new Error('Unsupported workspace version')
 
     const { areas, roles, otherRoles, checks, minimum } = settings
     return {
-      version: 4,
+      version: 5,
       settings: { roles, otherRoles, checks, minimum, facilities: [{ ...defaults.facilities[0], areas }] },
       round: { id: data.round.id, facilityId: defaultFacilityId, area: data.round.area },
       observations: data.observations.map(record => ({ ...record, facilityId: defaultFacilityId })),
@@ -300,6 +300,6 @@
 
   globalThis.RoundsModel = {
     moments, precautions, outcomes, dimensions, metrics, facilityGroups, facilityTypes, localDate, key, round, setup,
-    restoreWorkspace, areaKey, areaLabel, roundLocationKey, headcountKey, assessedScopes, report, example,
+    restoreWorkspace, areaKey, areaLabel, roundLocationKey, headcountKey, assessedScopes, report, example, defaults,
   }
 })()

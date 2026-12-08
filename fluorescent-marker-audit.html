@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4f6f2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Fluorescent Marker Audit</title>
-  <link rel="stylesheet" href="./marker-audit.css?v=3">
+  <link rel="stylesheet" href="./marker-audit.css?v=4">
   <link rel="stylesheet" href="./email-report.css?v=1">
   <script defer src="./vendor/jszip.min.js"></script>
   <script defer src="./xlsx.js?v=6"></script>
   <script defer src="./email-report.js?v=1"></script>
   <script defer src="./audit-reset.js?v=1"></script>
-  <script defer src="./marker-audit.js?v=4"></script>
+  <script defer src="./marker-audit.js?v=5"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -50,6 +50,19 @@
       </div>
     </form>
   </dialog>
+  <dialog id="locations-dialog" aria-labelledby="locations-dialog-title">
+    <h2 id="locations-dialog-title">Manage saved locations</h2>
+    <p>Remove a facility, ward, or room from location suggestions. Reports keep the locations recorded in past audits.</p>
+    <div class="field">
+      <label for="saved-location-choice">Saved location</label>
+      <select id="saved-location-choice"></select>
+    </div>
+    <p id="saved-location-status" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" class="button secondary" id="locations-done" data-action="close-locations" autofocus>Done</button>
+      <button type="button" class="button danger" id="remove-location-choice" data-action="remove-location-choice">Remove selected</button>
+    </div>
+  </dialog>
   <dialog id="surface-dialog" aria-labelledby="surface-dialog-title">
     <h2 id="surface-dialog-title">Manage custom surfaces</h2>
     <p>Remove custom labels from the placement picker.</p>
@@ -58,6 +71,7 @@
     <p id="custom-surface-status" role="status"></p>
     <div class="dialog-actions">
       <button type="button" class="button secondary" id="surface-done" data-action="close-surface-manager" autofocus>Done</button>
+      <button type="button" class="button secondary" id="clear-custom-surfaces" data-action="clear-custom-surfaces">Clear custom surfaces</button>
     </div>
   </dialog>
   <div class="toast" role="status" aria-live="polite" id="toast"></div>

@@ -5,6 +5,8 @@
   const main = document.querySelector('#main')
   const dialog = document.querySelector('#remove-dialog')
   const surfaceDialog = document.querySelector('#surface-dialog')
+  const locationsDialog = document.querySelector('#locations-dialog')
+  const locationChoice = locationsDialog.querySelector('#saved-location-choice')
   const outcomes = {
     full: 'Fully removed',
     partial: 'Partly removed',
@@ -51,13 +53,24 @@
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
   }
 
-  const emptyWorkspace = () => ({ version: 3, entries: [], locations: [], surfaces: [] })
+  const emptyWorkspace = () => ({ version: 4, entries: [], locations: [], surfaces: [] })
+
+  function savedLocations(values, keepRooms = true) {
+    const locations = new Map()
+    for (const { facility, area, room } of values) {
+      const choice = keepRooms && room ? { facility, area, room } : { facility, area }
+      const id = key(facility, area, choice.room ?? '')
+      locations.delete(id)
+      locations.set(id, choice)
+    }
+    return [...locations.values()]
+  }
 
   function read() {
     const raw = localStorage.getItem(storageKey)
     if (!raw) return emptyWorkspace()
     const data = JSON.parse(raw)
-    if (![1, 2, 3].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
+    if (![1, 2, 3, 4].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
       !entry || ['id', 'facility', 'area', 'room', 'surface', 'type', 'placedAt', 'outcome', 'checkedAt']
         .some(field => typeof entry[field] !== 'string')
       || !Number.isFinite(Date.parse(entry.placedAt))
@@ -66,15 +79,18 @@
     }
     const workspace = data.version === 1 ? { ...emptyWorkspace(), version: 1, entries: data.entries } : data
     if (!Array.isArray(workspace.locations) || workspace.locations.some(location =>
-      typeof location?.facility !== 'string' || typeof location?.area !== 'string')
+      typeof location?.facility !== 'string' || typeof location?.area !== 'string'
+      || (location.room !== undefined && typeof location.room !== 'string'))
       || !Array.isArray(workspace.surfaces) || workspace.surfaces.some(surface => typeof surface !== 'string')) {
       throw Error('Unsupported saved choices')
     }
-    if (workspace.version === 3) return workspace
+    if (workspace.version === 4) return workspace
     return {
       ...workspace,
-      version: 3,
-      surfaces: customSurfaces([...workspace.entries.map(entry => entry.surface), ...workspace.surfaces]),
+      version: 4,
+      locations: savedLocations([...workspace.locations, ...workspace.entries]),
+      surfaces: workspace.version === 3 ? workspace.surfaces
+        : customSurfaces([...workspace.entries.map(entry => entry.surface), ...workspace.surfaces]),
     }
   }
 
@@ -106,8 +122,9 @@
   let newSurface = ''
 
   function placementDefaults() {
-    const last = entries().at(-1) ?? workspace().locations.at(-1)
-    return { facility: last?.facility ?? '', area: last?.area ?? '', room: last?.room ?? '', type: last?.type ?? 'Unspecified' }
+    const last = workspace().locations.at(-1)
+    const recent = last && entries().findLast(entry => locationKey(entry) === key(last.facility, last.area, last.room ?? ''))
+    return { facility: last?.facility ?? '', area: last?.area ?? '', room: last?.room ?? '', type: recent?.type ?? 'Unspecified' }
   }
 
   function resetSelections() {
@@ -167,11 +184,11 @@
   }
 
   function locationSuggestions() {
-    const known = [...workspace().locations, ...entries()]
+    const known = workspace().locations
     const local = known.filter(location => normalize(location.facility) === normalize(placement.facility))
     return {
       facility: distinct(known.map(location => location.facility)),
-      area: distinct(local.map(location => location.area)),
+      area: distinct(local.map(location => location.area).filter(Boolean)),
       room: distinct(local.filter(location => normalize(location.area) === normalize(placement.area)).map(location => location.room).filter(Boolean)),
     }
   }
@@ -202,6 +219,8 @@
               <div class="field"><label for="place-type">Cleaning type</label>
                 <select id="place-type" name="type">${options(cleaningTypes, placement.type)}</select></div>
             </div>
+            ${workspace().locations.length ? `<button type="button" class="subtle-action choice-manager" id="manage-locations"
+              data-action="manage-locations" aria-haspopup="dialog">Manage saved locations</button>` : ''}
           </section>
           <section class="surface-chooser" aria-labelledby="surfaces-heading">
             <div class="card-heading"><span class="section-icon">${icon('mark')}</span><div>
@@ -212,7 +231,7 @@
                 <input id="new-surface" maxlength="80" placeholder="e.g. Left bed rail" value="${html(newSurface)}"></div>
               <button type="button" class="button secondary" id="custom-surface" data-action="custom">${icon('plus')} Add</button>
             </div>
-            ${editableSurfaces().length ? `<button type="button" class="subtle-action custom-surface-manager" id="manage-surfaces"
+            ${editableSurfaces().length ? `<button type="button" class="subtle-action choice-manager" id="manage-surfaces"
               data-action="manage-surfaces" aria-haspopup="dialog">Manage custom surfaces</button>` : ''}
           </section>
           <div class="placement-footer">
@@ -395,6 +414,7 @@
     document.querySelector('#example').textContent = example ? 'Back to live audit' : 'Try example data'
     if (focused) document.getElementById(focused)?.focus({ preventScroll: true })
     if (surfaceDialog.open) renderSurfaceManager()
+    if (locationsDialog.open) renderLocationManager()
   }
 
   function addCustomSurface() {
@@ -420,12 +440,13 @@
           aria-label="Remove ${name} from picker">Remove</button></li>`
     }).join('')
     surfaceDialog.querySelector('#custom-surface-empty').hidden = surfaces.length > 0
+    surfaceDialog.querySelector('#clear-custom-surfaces').hidden = !surfaces.length
   }
 
   async function removeSurface(surface) {
-    const target = normalize(surface)
+    const target = surface ? normalize(surface) : ''
     if (standardSurfaces.has(target)) return
-    const keep = label => normalize(label) !== target
+    const keep = target ? label => normalize(label) !== target : label => standardSurfaces.has(normalize(label))
     const saved = await change(current => {
       current.surfaces = current.surfaces.filter(keep)
       return true
@@ -437,8 +458,54 @@
     }
     for (const label of selected) if (!keep(label)) selected.delete(label)
     render()
-    status.textContent = `${surface} removed from the picker.`
+    status.textContent = surface ? `${surface} removed from the picker.` : 'Custom surfaces cleared.'
     surfaceDialog.querySelector('[data-action="remove-surface"], #surface-done')?.focus()
+  }
+
+  function renderLocationManager() {
+    const locations = workspace().locations
+    const previous = locationChoice.value
+    const facilities = distinct(locations.map(item => item.facility))
+    locationChoice.innerHTML = option('', 'Choose a saved location', previous)
+      + (locations.length ? option('[]', 'All saved locations', previous) : '')
+      + facilities.map(facility => {
+        const local = locations.filter(item => normalize(item.facility) === normalize(facility))
+        const areas = distinct(local.map(item => item.area).filter(Boolean))
+        const choices = areas.map(area => option(key(facility, area), area, previous)
+          + local.filter(item => item.room && normalize(item.area) === normalize(area))
+            .map(item => option(key(facility, area, item.room), `${area} · ${item.room}`, previous)).join('')).join('')
+        return `<optgroup label="${html(facility)}">${option(key(facility), `Entire facility · ${facility}`, previous)}${choices}</optgroup>`
+      }).join('')
+    locationsDialog.querySelector('#remove-location-choice').disabled = !locationChoice.value || (storageError && !example)
+  }
+
+  async function removeSavedLocation() {
+    if (!locationChoice.value) return
+    const path = JSON.parse(locationChoice.value)
+    const matchPath = (parts, { facility, area, room }) =>
+      parts.every((part, index) => part === normalize([facility, area, room ?? ''][index]))
+    const matches = location => matchPath(path, location)
+    const removed = await change(current => {
+      const selected = current.locations.find(matches)
+      const remaining = current.locations.filter(location => !matches(location))
+      const parent = path.slice(0, -1)
+      if (selected && parent.length && !remaining.some(location => matchPath(parent, location))) {
+        remaining.push({ facility: selected.facility, area: parent.length === 2 ? selected.area : '' })
+      }
+      current.locations = remaining
+      return true
+    })
+    const status = locationsDialog.querySelector('#saved-location-status')
+    if (!removed) {
+      status.textContent = 'Could not remove the location. Try again.'
+      return
+    }
+    if (matches(placement)) {
+      for (const field of ['facility', 'area', 'room'].slice(Math.max(0, path.length - 1))) placement[field] = ''
+    }
+    render()
+    status.textContent = path.length ? 'Location removed from suggestions.' : 'Saved location suggestions cleared.'
+    locationChoice.focus()
   }
 
   async function place(form) {
@@ -454,7 +521,7 @@
     const placedAt = new Date().toISOString()
     const saved = await change(current => {
       const { entries: items, locations } = current
-      const known = [...locations, ...items]
+      const known = locations
       const facility = known.find(item => key(item.facility) === key(context.facility))
       const area = known.find(item => key(item.facility, item.area) === key(context.facility, context.area))
       const room = items.find(item => locationKey(item) === locationKey(context))
@@ -462,6 +529,7 @@
       const open = new Set(items.filter(item => isPending(item) && locationKey(item) === locationKey(place)).map(item => normalize(item.surface)))
       const unmarked = surfaces.filter(surface => !open.has(normalize(surface)))
       items.push(...unmarked.map(surface => ({ ...place, id: makeId(), surface, placedAt, outcome: '', checkedAt: '' })))
+      if (unmarked.length) current.locations = savedLocations([...locations, place])
       current.surfaces = customSurfaces([...current.surfaces, ...unmarked])
       return { count: unmarked.length, place }
     })
@@ -524,13 +592,7 @@
       reset: async () => {
         const cleared = await change(current => {
           if (snapshot !== JSON.stringify(current.entries)) return false
-          const locations = new Map()
-          for (const { facility, area } of [...current.locations, ...current.entries]) {
-            const id = key(facility, area)
-            locations.delete(id)
-            locations.set(id, { facility, area })
-          }
-          current.locations = [...locations.values()]
+          current.locations = savedLocations(current.locations, false)
           current.entries = []
           return true
         })
@@ -604,11 +666,13 @@
     if (!button || button.disabled || busy) return
     const { action, surface, id, outcome } = button.dataset
     switch (action) {
-      case 'example':
-        example = example ? null : { ...emptyWorkspace(), entries: exampleData() }
+      case 'example': {
+        const records = example ? null : exampleData()
+        example = records ? { ...emptyWorkspace(), entries: records, locations: savedLocations(records) } : null
         resetSelections()
         render()
         break
+      }
       case 'surface':
         if (selected.has(surface)) selected.delete(surface)
         else selected.add(surface)
@@ -621,7 +685,16 @@
         surfaceDialog.showModal()
         break
       case 'remove-surface': await removeSurface(surface); break
+      case 'clear-custom-surfaces': await removeSurface(); break
       case 'close-surface-manager': surfaceDialog.close(); break
+      case 'manage-locations':
+        locationsDialog.querySelector('#saved-location-status').textContent = ''
+        locationChoice.value = ''
+        renderLocationManager()
+        locationsDialog.showModal()
+        break
+      case 'remove-location-choice': await removeSavedLocation(); break
+      case 'close-locations': locationsDialog.close(); break
       case 'show-pending':
       case 'show-reviewed':
         checkedView = action === 'show-reviewed'
@@ -668,6 +741,10 @@
   })
 
   document.addEventListener('change', event => {
+    if (event.target === locationChoice) {
+      locationsDialog.querySelector('#remove-location-choice').disabled = !locationChoice.value || (storageError && !example)
+      return
+    }
     const { filter } = event.target.dataset
     if (!Object.hasOwn(filters, filter)) return
     filters[filter] = event.target.value
@@ -703,6 +780,10 @@
 
   surfaceDialog.addEventListener('close', () => {
     const trigger = document.querySelector('#manage-surfaces') ?? document.querySelector('#new-surface')
+    trigger?.focus({ preventScroll: true })
+  })
+  locationsDialog.addEventListener('close', () => {
+    const trigger = document.querySelector('#manage-locations') ?? document.querySelector('#place-facility')
     trigger?.focus({ preventScroll: true })
   })
 

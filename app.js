@@ -3,7 +3,7 @@
 
   const {
     moments, precautions, outcomes, dimensions, metrics, facilityGroups, facilityTypes, localDate, key, round,
-    setup, restoreWorkspace, areaKey, areaLabel, roundLocationKey, headcountKey, assessedScopes, report, example,
+    setup, restoreWorkspace, areaKey, areaLabel, roundLocationKey, headcountKey, assessedScopes, report, example, defaults,
   } = RoundsModel
   const storageKey = `rounds-audit.v1:${new URL('.', location.href).pathname}`
   const main = document.querySelector('main')
@@ -158,6 +158,8 @@
 
   const facilityOptions = facilities => facilities.map(({ id, name }) => [id, name])
   const facilityById = (settings, id) => settings.facilities.find(facility => facility.id === id)
+  const activeFacilities = settings => settings.facilities.filter(facility => !facility.archived)
+  const auditFacility = (settings, id) => activeFacilities(settings).find(facility => facility.id === id)
   const settingId = facility => [facility.setting, facility.type].find(id => Object.hasOwn(facilityTypes, id)) ?? 'other'
   const settingLabel = facility => facility.settingName || facilityTypes[settingId(facility)].label
 
@@ -198,7 +200,8 @@
   }
 
   function auditLocation(session) {
-    const facility = facilityById(state().settings, session.facilityId)
+    const facility = auditFacility(state().settings, session.facilityId)
+    if (!facility) return '<p class="audit-location"><a href="#settings">Add a facility in Settings to start auditing.</a></p>'
     const areas = session.area && !facility.areas.includes(session.area)
       ? [...facility.areas, session.area] : facility.areas
     const unavailable = storageError && !demo
@@ -222,7 +225,8 @@
     const hygiene = mode === 'hygiene'
     const active = draft[mode]
     const role = currentRole()
-    const ready = role && active.length && (hygiene || draft.check) && (!storageError || demo)
+    const hasFacility = activeFacilities(state().settings).length > 0
+    const ready = hasFacility && role && active.length && (hygiene || draft.check) && (!storageError || demo)
     const note = !selectedRole ? 'Choose the staff role you observed.'
       : !role ? 'Choose a role from the Other list.'
         : !active.length ? (hygiene ? 'Choose the moment or moments you observed.' : 'Choose the posted precaution type or types.')
@@ -297,26 +301,38 @@
 
   function reportRows() {
     const { observations, settings, headcounts } = state()
-    return report(observations, filters, settings, headcounts)
+    return report(observations, filters, { ...settings, facilities: reportFacilities() }, headcounts)
   }
 
   function reportAreas() {
-    const { settings, observations } = state()
+    const { observations } = state()
+    const facilities = reportFacilities()
     const areas = new Map()
-    for (const facility of settings.facilities) {
+    for (const facility of facilities) {
       if (filters.facility && facility.id !== filters.facility) continue
-      const names = new Set(facility.areas)
+      const names = new Set(facility.archived ? [] : facility.areas)
       for (const entry of observations) if (entry.facilityId === facility.id) names.add(entry.area)
       for (const name of names) {
-        const showFacility = !filters.facility && settings.facilities.length > 1
+        const showFacility = !filters.facility && facilities.length > 1
         areas.set(areaKey(facility.id, name), areaLabel(name, showFacility ? facility.name : ''))
       }
     }
     return [...areas].sort((a, b) => a[1].localeCompare(b[1]))
   }
 
+  function reportFacilities() {
+    const { settings, observations } = state()
+    const recorded = new Set(observations.map(entry => entry.facilityId))
+    return settings.facilities.filter(facility => !facility.archived || recorded.has(facility.id))
+  }
+
   function reports() {
-    const { minimum, facilities } = state().settings
+    const { minimum } = state().settings
+    const facilities = reportFacilities()
+    if (filters.facility && !facilities.some(facility => facility.id === filters.facility)) {
+      filters.facility = ''
+      filters.area = ''
+    }
     const invalid = filters.from && filters.to && filters.from > filters.to
     const rows = invalid ? [] : reportRows()
     const hidden = rows.some(row => row.hidden)
@@ -375,6 +391,7 @@
 
   function settingsPage() {
     const { settings } = state()
+    const facilities = activeFacilities(settings)
     const saveDisabled = disabled(storageError && !demo)
     return `
       ${pageHead('Settings', 'Set up facilities, staff roles, and the reporting minimum for this browser.')}
@@ -385,14 +402,17 @@
             ${button('add-facility', 'Add facility', 'plus', { className: 'primary', extra: saveDisabled })}
           </div>
           <ul class="facility-list">
-            ${settings.facilities.map(facility => `<li>
+            ${facilities.map(facility => `<li>
               <div><strong>${escape(facility.name)}</strong>
                 <small>${escape(settingLabel(facility))} · ${facility.areas.length} ${facility.areas.length === 1 ? 'location' : 'locations'}</small></div>
-              ${button('edit-facility', 'Edit', 'settings', {
+              <div class="facility-actions">${button('edit-facility', 'Edit', 'settings', {
                 id: `edit-facility-${facility.id}`, value: facility.id,
                 extra: ` aria-label="Edit ${escape(facility.name)}"${saveDisabled}`,
-              })}
-            </li>`).join('')}
+              })}${button('remove-facility', 'Remove', 'trash', {
+                id: `remove-facility-${facility.id}`, value: facility.id,
+                extra: ` aria-label="Remove ${escape(facility.name)}"${saveDisabled}`,
+              })}</div>
+            </li>`).join('') || '<li>Add a facility to start auditing.</li>'}
           </ul>
         </section>
         <form class="card settings-card" id="options-form">
@@ -400,6 +420,7 @@
           <div class="config-grid">
             ${Object.entries(observationLists).map(([id, label]) => `<div class="field"><label for="${id}">${label}</label>
               <textarea id="${id}" name="${id}" spellcheck="false"${id === 'otherRoles' ? ' aria-describedby="other-roles-help"' : ' required'}${saveDisabled}>${escape(settings[id].join('\n'))}</textarea>
+              <button type="button" class="link-button list-default" data-action="list-default" data-value="${id}" aria-label="Use defaults for ${label}"${saveDisabled}>Use defaults</button>
               ${id === 'otherRoles' ? '<small class="help" id="other-roles-help">These roles appear under the Other button.</small>' : ''}
             </div>`).join('')}
           </div>
@@ -536,7 +557,8 @@
         const customName = (data.get('facility-setting-name') ?? '').trim()
         const locations = cleanLabels(data.get('facility-areas'))
         const error = dialog.querySelector('#facility-error')
-        const duplicate = facilities => facilities.some(item => item.id !== facility?.id && sameLabel(item.name, name))
+        const duplicate = facilities => facilities.some(item =>
+          item.id !== facility?.id && (facility || !item.archived) && sameLabel(item.name, name))
         const message = !name ? 'Enter a facility name.'
           : !type ? 'Choose a care setting.'
             : !validLabels(locations) ? 'Enter at least one ward or area. Use up to 80 characters per label.'
@@ -546,10 +568,12 @@
           error.hidden = false
           return
         }
+        const previous = { ...state().round }
         if (await changeState(latest => {
           const { facilities } = latest.settings
+          const archived = !facility && facilities.find(item => item.archived && sameLabel(item.name, name))
           const saved = {
-            id: facility?.id ?? key(), name, type: type.base ?? setting, setting,
+            id: facility?.id ?? archived?.id ?? key(), name, type: type.base ?? setting, setting,
             settingName: setting === 'other' ? customName : '', areas: locations,
           }
           if (duplicate(facilities)) throw new WorkspaceChanged()
@@ -557,11 +581,15 @@
             const current = facilityById(latest.settings, facility.id)
             if (!current || JSON.stringify(current) !== JSON.stringify(facility)) throw new WorkspaceChanged()
             Object.assign(current, saved)
+          } else if (archived) {
+            Object.assign(archived, saved)
+            delete archived.archived
           } else facilities.push(saved)
           const active = latest.round
-          if (active.facilityId === saved.id && !locations.includes(active.area)
-            && !latest.observations.some(entry => entry.roundId === active.id)) active.area = ''
+          if (!active.facilityId) active.facilityId = saved.id
+          if (active.facilityId === saved.id && !locations.includes(active.area)) active.area = ''
         })) {
+          if (!sameLocation(previous, state().round)) drafts.clear()
           dialog.close()
           render()
           notify('Facility saved.')
@@ -570,8 +598,34 @@
     refreshLocationSuggestions()
   }
 
+  function removeFacility(facility) {
+    if (!facility || facility.archived) return
+    openDialog('Remove facility?', `Remove ${escape(facility.name)} and its saved locations from the audit picker? Recorded audits remain available in Reports.`,
+      '', 'Remove facility', async () => {
+        const previous = { ...state().round }
+        if (await changeState(latest => {
+          const current = auditFacility(latest.settings, facility.id)
+          if (!current || JSON.stringify(current) !== JSON.stringify(facility)) throw new WorkspaceChanged()
+          if (latest.observations.some(entry => entry.facilityId === current.id)) {
+            current.archived = true
+            current.areas = []
+          } else latest.settings.facilities = latest.settings.facilities.filter(item => item.id !== current.id)
+          if (latest.round.facilityId === current.id) {
+            latest.round.facilityId = activeFacilities(latest.settings)[0]?.id ?? ''
+            latest.round.area = ''
+          }
+        })) {
+          if (!sameLocation(previous, state().round)) drafts.clear()
+          dialog.close()
+          render()
+          document.querySelector('#add-facility')?.focus({ preventScroll: true })
+          notify('Facility removed from the audit picker.')
+        }
+      })
+  }
+
   function locationFields(session, currentArea) {
-    const { facilities } = state().settings
+    const facilities = activeFacilities(state().settings)
     const facility = facilities.find(item => item.id === session.facilityId) ?? facilities[0]
     return selectField('location-facility', 'Facility', facilityOptions(facilities), facility.id, '', true)
       + `<p class="location-setting" id="location-setting">${escape(settingLabel(facility))}</p>`
@@ -617,7 +671,7 @@
   }
 
   function resolveLocation(latest, request) {
-    const facility = facilityById(latest.settings, request.facilityId)
+    const facility = auditFacility(latest.settings, request.facilityId)
     if (!facility) throw new WorkspaceChanged()
     const existing = facility.areas.find(area => request.add ? sameLabel(area, request.area) : area === request.area)
     if (!existing && !request.add) throw new WorkspaceChanged()
@@ -847,8 +901,10 @@
         const saved = await changeState(latest => {
           if (snapshot !== JSON.stringify([latest.observations, latest.headcounts])) throw new WorkspaceChanged()
           const { facilityId, area } = latest.round
-          const facility = facilityById(latest.settings, facilityId)
-          latest.round = round(facility?.id ?? latest.settings.facilities[0].id, facility?.areas.includes(area) ? area : '')
+          const facilities = activeFacilities(latest.settings)
+          const facility = facilities.find(item => item.id === facilityId)
+          latest.settings.facilities = facilities
+          latest.round = round(facility?.id ?? facilities[0]?.id ?? '', facility?.areas.includes(area) ? area : '')
           latest.observations = []
           latest.headcounts = []
         })
@@ -919,6 +975,15 @@
       case 'headcounts': editHeadcounts(); break
       case 'add-facility': editFacility(); break
       case 'edit-facility': editFacility(facilityById(state().settings, value)); break
+      case 'remove-facility': removeFacility(auditFacility(state().settings, value)); break
+      case 'list-default': {
+        const field = document.getElementById(value)
+        if (Object.hasOwn(observationLists, value) && field) {
+          field.value = defaults[value].join('\n')
+          notify('Defaults loaded. Save lists to apply them.')
+        }
+        break
+      }
       case 'cancel': dialog.close(); break
       case 'manage-facilities':
         dialog.close()
