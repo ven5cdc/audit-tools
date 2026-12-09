@@ -28,6 +28,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     download: '<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+    camera: '<path d="M8 5 6 8H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-2l-2-3H8z"/><circle cx="12" cy="13" r="3"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
     pin: '<path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/>',
     full: '<path d="m5 12 4 4L19 6"/>',
@@ -53,7 +54,8 @@
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
   }
 
-  const emptyWorkspace = () => ({ version: 4, entries: [], locations: [], surfaces: [] })
+  const emptyWorkspace = () => ({ version: 5, entries: [], locations: [], surfaces: [], photoTrash: [] })
+  const photoKeys = entry => Object.values(entry.photos ?? {})
 
   function savedLocations(values, keepRooms = true) {
     const locations = new Map()
@@ -70,10 +72,12 @@
     const raw = localStorage.getItem(storageKey)
     if (!raw) return emptyWorkspace()
     const data = JSON.parse(raw)
-    if (![1, 2, 3, 4].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
+    if (![1, 2, 3, 4, 5].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
       !entry || ['id', 'facility', 'area', 'room', 'surface', 'type', 'placedAt', 'outcome', 'checkedAt']
         .some(field => typeof entry[field] !== 'string')
       || !Number.isFinite(Date.parse(entry.placedAt))
+      || (entry.photos !== undefined && (!entry.photos || typeof entry.photos !== 'object'
+        || Object.entries(entry.photos).some(([phase, id]) => !['before', 'after'].includes(phase) || typeof id !== 'string')))
       || (entry.outcome && (!Object.hasOwn(outcomes, entry.outcome) || !Number.isFinite(Date.parse(entry.checkedAt)))))) {
       throw Error('Unsupported workspace')
     }
@@ -84,12 +88,18 @@
       || !Array.isArray(workspace.surfaces) || workspace.surfaces.some(surface => typeof surface !== 'string')) {
       throw Error('Unsupported saved choices')
     }
-    if (workspace.version === 4) return workspace
+    if (workspace.version === 5) {
+      if (!Array.isArray(workspace.photoTrash) || workspace.photoTrash.some(id => typeof id !== 'string')) {
+        throw Error('Unsupported photo storage')
+      }
+      return workspace
+    }
     return {
       ...workspace,
-      version: 4,
-      locations: savedLocations([...workspace.locations, ...workspace.entries]),
-      surfaces: workspace.version === 3 ? workspace.surfaces
+      version: 5,
+      photoTrash: [],
+      locations: workspace.version === 4 ? workspace.locations : savedLocations([...workspace.locations, ...workspace.entries]),
+      surfaces: workspace.version >= 3 ? workspace.surfaces
         : customSurfaces([...workspace.entries.map(entry => entry.surface), ...workspace.surfaces]),
     }
   }
@@ -120,6 +130,8 @@
   let placement = placementDefaults()
   let selected = new Set()
   let newSurface = ''
+  const draftPhotos = new Map()
+  const examplePhotos = new Map()
 
   function placementDefaults() {
     const last = workspace().locations.at(-1)
@@ -130,6 +142,7 @@
   function resetSelections() {
     placement = placementDefaults()
     selected.clear()
+    draftPhotos.clear()
     newSurface = ''
     checkedView = false
     query = ''
@@ -147,15 +160,41 @@
     if (busy || (storageError && !example)) return null
     busy = true
     try {
-      if (example) return update(example)
-      const save = () => {
-        const current = read()
-        const result = update(current)
-        if (result !== false) localStorage.setItem(storageKey, JSON.stringify(current))
-        live = current
+      const writes = new Map()
+      if (example) {
+        const result = update(example, writes)
+        for (const [id, blob] of writes) examplePhotos.set(id, blob)
+        for (const id of example.photoTrash) examplePhotos.delete(id)
+        example.photoTrash = []
         return result
       }
-      return navigator.locks ? await navigator.locks.request(storageKey, save) : save()
+      const save = async () => {
+        const current = read()
+        const result = update(current, writes)
+        if (result === false) {
+          live = current
+          return false
+        }
+        if (writes.size) await MarkerPhotos.storePhotos(writes)
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(current))
+        } catch (error) {
+          if (writes.size) await MarkerPhotos.deletePhotos([...writes.keys()]).catch(() => {})
+          throw error
+        }
+        live = current
+        if (current.photoTrash.length) {
+          try {
+            await MarkerPhotos.deletePhotos(current.photoTrash)
+            current.photoTrash = []
+            localStorage.setItem(storageKey, JSON.stringify(current))
+          } catch {
+            // The saved queue is retried on the next change.
+          }
+        }
+        return result
+      }
+      return navigator.locks ? await navigator.locks.request(storageKey, save) : await save()
     } catch {
       notify('Could not save. Check browser storage and try again.')
       return null
@@ -235,7 +274,10 @@
               data-action="manage-surfaces" aria-haspopup="dialog">Manage custom surfaces</button>` : ''}
           </section>
           <div class="placement-footer">
-            <span aria-live="polite">${selected.size} selected</span>
+            <div class="placement-photo-actions"><span aria-live="polite">${selected.size} selected</span>
+              ${selected.size ? `<button type="button" class="subtle-action" id="before-photos" data-action="before-photos">
+                Before photos<span id="before-photo-count">${draftPhotos.size ? ` (${draftPhotos.size})` : ''}</span></button>` : ''}
+            </div>
             <button type="submit" id="save-placement" class="button primary"${!selected.size || (storageError && !example) ? ' disabled' : ''}>
               Save ${selected.size === 1 ? '1 placement' : selected.size ? `${selected.size} placements` : 'placements'}${icon('arrow')}</button>
           </div>
@@ -264,8 +306,12 @@
           data-id="${entryId}" data-outcome="${id}" aria-pressed="${entry.outcome === id}"${readonly ? ' disabled' : ''}>
           ${icon(id)}${label}</button>`).join('')}
       </div>
-      <button type="button" class="subtle-action" data-action="${isPending(entry) ? 'ask-remove' : 'pending'}"
-        data-id="${entryId}"${readonly ? ' disabled' : ''}>${isPending(entry) ? 'Remove placement' : 'Return to pending'}</button>
+      <div class="surface-actions">
+        <button type="button" class="subtle-action placement-photos" id="photos-${entryId}" data-action="placement-photos"
+          data-id="${entryId}"${readonly ? ' disabled' : ''}>Photos${photoKeys(entry).length ? ` (${photoKeys(entry).length})` : ''}</button>
+        <button type="button" class="subtle-action" data-action="${isPending(entry) ? 'ask-remove' : 'pending'}"
+          data-id="${entryId}"${readonly ? ' disabled' : ''}>${isPending(entry) ? 'Remove placement' : 'Return to pending'}</button>
+      </div>
     </li>`
   }
 
@@ -336,7 +382,7 @@
     }
     const rows = [...buckets.values()].map(({ name, items }) => ({ name, ...tallies(items) }))
       .sort((a, b) => a.name.localeCompare(b.name))
-    return { invalid, rows, total: tallies(matches) }
+    return { invalid, rows, matches, total: tallies(matches) }
   }
 
   const columns = ['Placed', 'Assessed', 'Fully removed', 'Partly removed', 'Not removed', 'Unable to assess', 'Pending', 'Full removal %']
@@ -366,10 +412,11 @@
       areas.set(key(entry.facility, entry.area), filters.facility ? entry.area : areaName(entry))
     }
     if (filters.area && !areas.has(filters.area)) filters.area = ''
-    const { invalid, rows, total } = reportData()
+    const { invalid, rows, matches, total } = reportData()
     return heading('Reports', 'Compare marker removal across facilities, wards, and surfaces.',
       `<div class="report-actions">
         <button type="button" class="button secondary" id="email" data-action="email"${!rows.length ? ' disabled' : ''}>${icon('mail')} Email results</button>
+        <button type="button" class="button secondary" id="photo-report" data-action="photo-report"${!matches.some(entry => photoKeys(entry).length) ? ' disabled' : ''}>${icon('camera')} Photo report</button>
         <button type="button" class="button primary" id="export" data-action="export"${!rows.length ? ' disabled' : ''}>${icon('download')} Export Excel</button>
       </div>`)
       + `<section class="card report-filters" aria-label="Report filters">
@@ -457,6 +504,7 @@
       return
     }
     for (const label of selected) if (!keep(label)) selected.delete(label)
+    for (const label of draftPhotos.keys()) if (!keep(label)) draftPhotos.delete(label)
     render()
     status.textContent = surface ? `${surface} removed from the picker.` : 'Custom surfaces cleared.'
     surfaceDialog.querySelector('[data-action="remove-surface"], #surface-done')?.focus()
@@ -502,10 +550,66 @@
     }
     if (matches(placement)) {
       for (const field of ['facility', 'area', 'room'].slice(Math.max(0, path.length - 1))) placement[field] = ''
+      draftPhotos.clear()
     }
     render()
     status.textContent = path.length ? 'Location removed from suggestions.' : 'Saved location suggestions cleared.'
     locationChoice.focus()
+  }
+
+  function readPhotos(keys) {
+    return example ? Promise.resolve(new Map(keys.map(id => [id, examplePhotos.get(id)]))) : MarkerPhotos.load(keys)
+  }
+
+  function editBeforePhotos(trigger) {
+    const slots = [...selected].map((surface, index) => ({ id: String(index), surface, label: `Before cleaning · ${surface}` }))
+    if (!slots.length) return
+    void MarkerPhotos.edit({
+      title: 'Before photos',
+      description: 'Take one photo per marked surface. Save the placements to keep the photos in this browser.',
+      slots,
+      read: () => new Map(slots.map(({ id, surface }) => [id, draftPhotos.get(surface)])),
+      save: ({ surface }, blob) => {
+        if (blob) draftPhotos.set(surface, blob)
+        else draftPhotos.delete(surface)
+        render()
+        return true
+      },
+      trigger,
+    })
+  }
+
+  function editPlacementPhotos(id, trigger) {
+    const entry = entries().find(item => item.id === id)
+    if (!entry) return
+    const slots = [{ id: 'before', label: 'Before cleaning' }, { id: 'after', label: 'After cleaning' }]
+    void MarkerPhotos.edit({
+      title: `Photos · ${entry.surface}`,
+      description: [entry.facility, entry.area, entry.room].filter(Boolean).join(' · '),
+      slots,
+      read: async () => {
+        const blobs = await readPhotos(photoKeys(entry))
+        return new Map(slots.map(({ id }) => [id, blobs.get(entry.photos?.[id])]))
+      },
+      save: async ({ id: phase }, blob) => {
+        const saved = await change((current, writes) => {
+          const item = current.entries.find(row => row.id === id)
+          if (!item) return false
+          const photos = { ...item.photos }
+          if (photos[phase]) current.photoTrash.push(photos[phase])
+          if (blob) {
+            photos[phase] = makeId()
+            writes.set(photos[phase], blob)
+          } else delete photos[phase]
+          if (Object.keys(photos).length) item.photos = photos
+          else delete item.photos
+          return true
+        })
+        if (saved) render()
+        return saved
+      },
+      trigger,
+    })
   }
 
   async function place(form) {
@@ -519,7 +623,7 @@
     if (!selected.size || !cleaningTypes.includes(context.type)) return
     const surfaces = [...selected]
     const placedAt = new Date().toISOString()
-    const saved = await change(current => {
+    const saved = await change((current, writes) => {
       const { entries: items, locations } = current
       const known = locations
       const facility = known.find(item => key(item.facility) === key(context.facility))
@@ -528,13 +632,22 @@
       const place = { ...context, facility: facility?.facility ?? context.facility, area: area?.area ?? context.area, room: room?.room ?? context.room }
       const open = new Set(items.filter(item => isPending(item) && locationKey(item) === locationKey(place)).map(item => normalize(item.surface)))
       const unmarked = surfaces.filter(surface => !open.has(normalize(surface)))
-      items.push(...unmarked.map(surface => ({ ...place, id: makeId(), surface, placedAt, outcome: '', checkedAt: '' })))
+      for (const surface of unmarked) {
+        const entry = { ...place, id: makeId(), surface, placedAt, outcome: '', checkedAt: '' }
+        const before = draftPhotos.get(surface)
+        if (before) {
+          entry.photos = { before: makeId() }
+          writes.set(entry.photos.before, before)
+        }
+        items.push(entry)
+      }
       if (unmarked.length) current.locations = savedLocations([...locations, place])
       current.surfaces = customSurfaces([...current.surfaces, ...unmarked])
       return { count: unmarked.length, place }
     })
     if (!saved) return
     selected.clear()
+    draftPhotos.clear()
     placement = saved.place
     render()
     const skipped = surfaces.length - saved.count
@@ -586,13 +699,14 @@
     AuditReset.open({
       message: example
         ? `Clear all ${count} and their results from the example workspace?`
-        : `Permanently clear all ${count} and their results from this browser, including pending placements at other locations?`,
+        : `Permanently clear all ${count}, their results, and attached photos from this browser, including pending placements at other locations?`,
       keep: 'Reuse your facility, ward, and surface choices for the next audit.',
       trigger,
       reset: async () => {
         const cleared = await change(current => {
           if (snapshot !== JSON.stringify(current.entries)) return false
           current.locations = savedLocations(current.locations, false)
+          current.photoTrash.push(...current.entries.flatMap(photoKeys))
           current.entries = []
           return true
         })
@@ -605,13 +719,44 @@
         resetSelections()
         location.hash = 'mark'
         render()
-        notify(example ? 'Example audit data cleared.' : 'Audit data cleared.')
+        notify(workspace().photoTrash.length ? 'Audit data cleared. Photo cleanup will retry with the next save.'
+          : example ? 'Example audit data cleared.' : 'Audit data cleared.')
       },
     })
   }
 
   function reportLocationLine() {
     return `Facility: ${document.querySelector('#filter-facility').selectedOptions[0].text} | Ward or area: ${document.querySelector('#filter-area').selectedOptions[0].text}`
+  }
+
+  function photoReport(trigger) {
+    const { matches, total } = reportData()
+    const items = matches.filter(entry => photoKeys(entry).length)
+      .sort((a, b) => areaName(a).localeCompare(areaName(b)) || a.placedAt.localeCompare(b.placedAt))
+      .map(entry => ({
+        photos: entry.photos,
+        surface: entry.surface,
+        location: areaName(entry),
+        date: dateKey(entry.placedAt),
+        outcome: outcomes[entry.outcome] ?? 'Pending',
+      }))
+    if (!items.length) return
+    void MarkerPhotos.openReport({
+      title: 'Fluorescent Marker Audit · Photo report',
+      details: [
+        ...(example ? ['Example data'] : []),
+        reportLocationLine(),
+        `Placement dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
+        `Photos shown for ${items.length} of ${total.placed} placements in this report.`,
+        rateDefinition,
+      ],
+      metrics: [['Placements', total.placed], ['Assessed', total.assessed], ['Full removal', rateLabel(total.rate)],
+        ['Pending', total.pending], ['Unable to assess', total.unable]],
+      items,
+      read: readPhotos,
+      filename: `fluorescent-marker-photos-${example ? 'example-' : ''}${dateKey(Date.now())}.html`,
+      trigger,
+    })
   }
 
   function emailReport(trigger) {
@@ -668,17 +813,24 @@
     switch (action) {
       case 'example': {
         const records = example ? null : exampleData()
+        examplePhotos.clear()
         example = records ? { ...emptyWorkspace(), entries: records, locations: savedLocations(records) } : null
         resetSelections()
         render()
         break
       }
       case 'surface':
-        if (selected.has(surface)) selected.delete(surface)
+        if (selected.has(surface)) {
+          selected.delete(surface)
+          draftPhotos.delete(surface)
+        }
         else selected.add(surface)
         render()
         break
       case 'custom': addCustomSurface(); break
+      case 'before-photos': editBeforePhotos(button); break
+      case 'placement-photos': editPlacementPhotos(id, button); break
+      case 'photo-report': photoReport(button); break
       case 'manage-surfaces':
         surfaceDialog.querySelector('#custom-surface-status').textContent = ''
         renderSurfaceManager()
@@ -729,6 +881,12 @@
     } else if (id.startsWith('place-') && Object.hasOwn(placement, name)) {
       if (normalize(placement[name]) !== normalize(value)) {
         const downstream = { facility: ['area', 'room'], area: ['room'] }[name] ?? []
+        if (name !== 'type' && placement[name].trim() && draftPhotos.size) {
+          draftPhotos.clear()
+          const count = document.querySelector('#before-photo-count')
+          if (count) count.textContent = ''
+          notify('Location changed. Add before photos for the new location.')
+        }
         for (const field of downstream) {
           placement[field] = ''
           document.querySelector(`#place-${field}`).value = ''
@@ -768,13 +926,17 @@
   dialog.addEventListener('close', async () => {
     if (dialog.returnValue !== 'remove') return
     const id = removeId
-    const removed = await change(({ entries: items }) => {
+    const removed = await change(current => {
+      const items = current.entries
       const index = items.findIndex(entry => entry.id === id && isPending(entry))
       if (index < 0) return false
+      current.photoTrash.push(...photoKeys(items[index]))
       items.splice(index, 1)
       return true
     })
-    if (removed !== null) notify(removed ? 'Placement removed.' : 'That placement changed. Check the current list.')
+    if (removed !== null) notify(removed
+      ? workspace().photoTrash.length ? 'Placement removed. Photo cleanup will retry with the next save.' : 'Placement removed.'
+      : 'That placement changed. Check the current list.')
     render()
   })
 
