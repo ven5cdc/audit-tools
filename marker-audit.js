@@ -7,6 +7,7 @@
   const surfaceDialog = document.querySelector('#surface-dialog')
   const locationsDialog = document.querySelector('#locations-dialog')
   const facilityDialog = document.querySelector('#facility-dialog')
+  const assessmentDialog = document.querySelector('#assessment-dialog')
   const locationChoice = locationsDialog.querySelector('#saved-location-choice')
   const outcomes = {
     full: 'Fully removed',
@@ -19,7 +20,8 @@
     'Bed rail', 'Overbed table', 'Call button', 'Door handle', 'Light switch', 'Sink faucet',
     'Toilet flush handle', 'Grab bar', 'Chair armrest', 'Bed controls', 'Bathroom door handle', 'Countertop',
   ]
-  const groups = { area: 'Ward or area', facility: 'Facility', surface: 'Surface', type: 'Cleaning type' }
+  const dates = { placed: 'Date placed', assessed: 'Date assessed' }
+  const groups = { area: 'Ward or area', facility: 'Facility', surface: 'Surface', type: 'Cleaning type', ...dates }
   const labels = { mark: 'Mark surfaces', check: 'Check results', reports: 'Reports' }
   const icons = {
     mark: '<path d="M4 12h8m-4-4v8m6-9h6m-3-3v6m-3 7h6m-3-3v6"/>',
@@ -49,13 +51,22 @@
   const makeId = () => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join('-')
   const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })
   const dateLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-  const dateTimeLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const dateTimeLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const calendarLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   const dateKey = stamp => {
     const date = new Date(stamp)
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
   }
 
-  const emptyWorkspace = () => ({ version: 5, entries: [], locations: [], surfaces: [], photoTrash: [] })
+  const today = () => dateKey(Date.now())
+  function validDay(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const date = new Date(`${value}T00:00:00Z`)
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+  }
+  const assessedDay = entry => entry.outcome ? entry.assessedOn ?? dateKey(entry.checkedAt) : ''
+  const dayText = day => calendarLabel.format(new Date(`${day}T12:00:00`))
+  const emptyWorkspace = () => ({ version: 6, entries: [], locations: [], surfaces: [], photoTrash: [] })
   const photoKeys = entry => Object.values(entry.photos ?? {})
 
   function savedLocations(values, keepRooms = true) {
@@ -73,10 +84,11 @@
     const raw = localStorage.getItem(storageKey)
     if (!raw) return emptyWorkspace()
     const data = JSON.parse(raw)
-    if (![1, 2, 3, 4, 5].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
+    if (![1, 2, 3, 4, 5, 6].includes(data?.version) || !Array.isArray(data.entries) || data.entries.some(entry =>
       !entry || ['id', 'facility', 'area', 'room', 'surface', 'type', 'placedAt', 'outcome', 'checkedAt']
         .some(field => typeof entry[field] !== 'string')
       || !Number.isFinite(Date.parse(entry.placedAt))
+      || (entry.assessedOn !== undefined && !validDay(entry.assessedOn))
       || (entry.photos !== undefined && (!entry.photos || typeof entry.photos !== 'object'
         || Object.entries(entry.photos).some(([phase, id]) => !['before', 'after'].includes(phase) || typeof id !== 'string')))
       || (entry.outcome && (!Object.hasOwn(outcomes, entry.outcome) || !Number.isFinite(Date.parse(entry.checkedAt)))))) {
@@ -89,15 +101,15 @@
       || !Array.isArray(workspace.surfaces) || workspace.surfaces.some(surface => typeof surface !== 'string')) {
       throw Error('Unsupported saved choices')
     }
-    if (workspace.version === 5) {
+    if (workspace.version >= 5) {
       if (!Array.isArray(workspace.photoTrash) || workspace.photoTrash.some(id => typeof id !== 'string')) {
         throw Error('Unsupported photo storage')
       }
-      return workspace
+      return { ...workspace, version: 6 }
     }
     return {
       ...workspace,
-      version: 5,
+      version: 6,
       photoTrash: [],
       locations: workspace.version === 4 ? workspace.locations : savedLocations([...workspace.locations, ...workspace.entries]),
       surfaces: workspace.version >= 3 ? workspace.surfaces
@@ -122,9 +134,11 @@
   let busy = false
   let toastTimer
   let removeId
+  let dateEdit
+  let assessmentDate = ''
   let checkedView = false
   let query = ''
-  const defaultFilters = () => ({ group: 'area', facility: '', area: '', from: '', to: '' })
+  const defaultFilters = () => ({ group: 'area', facility: '', area: '', basis: 'placed', from: '', to: '' })
   let filters = defaultFilters()
   const workspace = () => example ?? live
   const entries = () => workspace().entries
@@ -148,6 +162,7 @@
     draftPhotos.clear()
     newSurface = ''
     checkedView = false
+    assessmentDate = ''
     query = ''
     filters = defaultFilters()
   }
@@ -329,9 +344,9 @@
     const photoAction = before && after ? 'View photos' : before ? 'Add after photo' : after ? 'Add before photo' : 'Add photos'
     return `<li class="surface-review">
       <div class="surface-review-title">
-        <div><h3>${html(entry.surface)}</h3><p>Marked ${dateTimeLabel.format(new Date(entry.placedAt))}
+        <div><h3>${html(entry.surface)}</h3><p>Placed ${dateTimeLabel.format(new Date(entry.placedAt))}
           ${entry.type === 'Unspecified' ? '' : `· ${html(entry.type)} cleaning`}</p>
-          ${isPending(entry) ? '' : `<p>Checked ${dateTimeLabel.format(new Date(entry.checkedAt))}</p>`}</div>
+          ${isPending(entry) ? '' : `<p>Assessed ${dayText(assessedDay(entry))}</p>`}</div>
         ${isPending(entry) ? '' : `<span class="result-tag ${entry.outcome}">${html(outcomes[entry.outcome])}</span>`}
       </div>
       <div class="outcome-buttons" role="group" aria-label="${html(`Result for ${entry.surface}`)}">
@@ -342,6 +357,8 @@
       <div class="surface-actions">
         <button type="button" class="button secondary photo-action" id="photos-${entryId}" data-action="placement-photos"
           data-id="${entryId}" aria-haspopup="dialog"${readonly ? ' disabled' : ''}>${icon('camera')} ${photoAction}</button>
+        ${isPending(entry) ? '' : `<button type="button" class="subtle-action" id="assessment-${entryId}"
+          data-action="edit-assessment-date" data-id="${entryId}" aria-haspopup="dialog"${readonly ? ' disabled' : ''}>Edit assessment date</button>`}
         <button type="button" class="subtle-action" data-action="${isPending(entry) ? 'ask-remove' : 'pending'}"
           data-id="${entryId}"${readonly ? ' disabled' : ''}>${isPending(entry) ? 'Remove placement' : 'Return to pending'}</button>
       </div>
@@ -353,7 +370,7 @@
     const phrase = normalize(query)
     const matching = entries().filter(entry => isPending(entry) !== checkedView && normalize(
       `${entry.facility} ${entry.area} ${entry.room} ${entry.surface} ${entry.type}`).includes(phrase))
-    if (checkedView) matching.sort((a, b) => b.checkedAt.localeCompare(a.checkedAt))
+    if (checkedView) matching.sort((a, b) => assessedDay(b).localeCompare(assessedDay(a)) || b.checkedAt.localeCompare(a.checkedAt))
     for (const entry of matching) {
       const id = locationKey(entry)
       if (!locations.has(id)) locations.set(id, [])
@@ -388,7 +405,12 @@
         </div>
         <div class="field queue-search"><label class="sr-only" for="queue-search">Filter by location or surface</label>
           <input type="search" id="queue-search" placeholder="Find a room or surface" value="${html(query)}"></div>
-      </div><div id="queue-results">${queue()}</div>`
+      </div>
+      ${pending && !checkedView ? `<div class="card assessment-bar">
+        <div><label for="assessment-date">Assessment date</label><p>Applies to results you record below.</p></div>
+        <div class="field"><input type="date" id="assessment-date" max="${today()}" value="${html(assessmentDate || today())}"></div>
+      </div>` : ''}
+      <div id="queue-results">${queue()}</div>`
   }
 
   function tallies(items) {
@@ -403,13 +425,15 @@
     const matches = invalid ? [] : entries().filter(entry => {
       if (filters.facility && key(entry.facility) !== filters.facility) return false
       if (filters.area && key(entry.facility, entry.area) !== filters.area) return false
-      const date = dateKey(entry.placedAt)
-      return (!filters.from || date >= filters.from) && (!filters.to || date <= filters.to)
+      const date = filters.basis === 'assessed' ? assessedDay(entry) : dateKey(entry.placedAt)
+      return date && (!filters.from || date >= filters.from) && (!filters.to || date <= filters.to)
     })
     const buckets = new Map()
     for (const entry of matches) {
-      const id = filters.group === 'area' ? key(entry.facility, entry.area) : key(entry[filters.group])
-      const name = filters.group === 'area' ? (filters.facility ? entry.area : areaName(entry)) : entry[filters.group]
+      const group = filters.group
+      const value = group === 'placed' ? dateKey(entry.placedAt) : group === 'assessed' ? assessedDay(entry) || 'Pending' : entry[group]
+      const id = group === 'area' ? key(entry.facility, entry.area) : key(value)
+      const name = group === 'area' && !filters.facility ? areaName(entry) : value
       if (!buckets.has(id)) buckets.set(id, { name, items: [] })
       buckets.get(id).items.push(entry)
     }
@@ -456,8 +480,12 @@
         ${reportSelect('group', 'Group by', Object.entries(groups))}
         ${reportSelect('facility', 'Facility', [['', 'All facilities'], ...facilities.map(name => [key(name), name])])}
         ${reportSelect('area', 'Ward or area', [['', 'All wards and areas'], ...[...areas].sort((a, b) => a[1].localeCompare(b[1]))])}
-        <div class="field"><label for="filter-from">Placed from</label><input id="filter-from" type="date" data-filter="from" value="${html(filters.from)}"></div>
-        <div class="field"><label for="filter-to">Placed through</label><input id="filter-to" type="date" data-filter="to" value="${html(filters.to)}"></div>
+        ${reportSelect('basis', 'Filter dates by', Object.entries(dates))}
+        <div class="field"><label for="filter-from">Start date</label><input id="filter-from" type="date" data-filter="from" value="${html(filters.from)}" aria-describedby="report-date-help"></div>
+        <div class="field"><label for="filter-to">End date</label><input id="filter-to" type="date" data-filter="to" value="${html(filters.to)}" aria-describedby="report-date-help"></div>
+        <p class="report-date-help" id="report-date-help">Start and end dates are included. ${filters.basis === 'assessed'
+          ? 'Date assessed shows placements with a recorded result.'
+          : 'Date placed shows when each marker was applied.'}</p>
       </section>
       ${invalid ? '<p class="alert" role="alert">Choose an end date on or after the start date.</p>' : ''}
       ${rows.length ? `<section class="report-metrics" aria-label="Results summary">
@@ -734,24 +762,72 @@
   }
 
   async function check(id, outcome) {
+    const day = assessmentDate || today()
+    let invalidDate = false
     const updated = await change(({ entries: items }) => {
       const index = items.findIndex(entry => entry.id === id)
       if (index < 0) return false
       const entry = items[index]
       if (outcome === '' && items.some(item => item.id !== id && isPending(item)
         && locationKey(item) === locationKey(entry) && normalize(item.surface) === normalize(entry.surface))) return false
-      items[index] = { ...entry, outcome, checkedAt: outcome ? new Date().toISOString() : '' }
+      if (outcome && isPending(entry) && (!validDay(day) || day > today() || day < dateKey(entry.placedAt))) {
+        invalidDate = true
+        return false
+      }
+      const next = { ...entry, outcome, checkedAt: outcome ? entry.checkedAt || new Date().toISOString() : '' }
+      if (outcome) next.assessedOn = assessedDay(entry) || day
+      else delete next.assessedOn
+      items[index] = next
       return true
     })
     if (updated === null) return
     if (!updated) {
-      notify('That placement changed. Check the current list and try again.')
       render()
+      if (invalidDate) {
+        notify('Choose an assessment date on or after placement, up to today.')
+        document.querySelector('#assessment-date')?.focus()
+      } else notify('That placement changed. Check the current list and try again.')
       return
     }
     render()
     notify(outcome ? `${outcomes[outcome]} recorded.` : 'Placement returned to pending.')
     if (view() === 'check' && !checkedView) document.querySelector('#queue-results [data-action="result"]')?.focus({ preventScroll: true })
+  }
+
+  function editAssessmentDate(id, trigger) {
+    const entry = entries().find(item => item.id === id && !isPending(item))
+    if (!entry) return
+    const current = assessedDay(entry)
+    dateEdit = { id, current, triggerId: trigger.id }
+    const field = assessmentDialog.querySelector('#edit-assessment-date')
+    field.min = dateKey(entry.placedAt)
+    field.max = today()
+    field.value = current
+    assessmentDialog.querySelector('#assessment-detail').textContent = `${entry.surface} · Placed ${dayText(field.min)}`
+    assessmentDialog.querySelector('#assessment-error').hidden = true
+    assessmentDialog.showModal()
+  }
+
+  async function saveAssessmentDate(form) {
+    if (!dateEdit || busy) return
+    const { id, current } = dateEdit
+    const day = new FormData(form).get('date')
+    const error = assessmentDialog.querySelector('#assessment-error')
+    const saved = await change(({ entries: items }) => {
+      const entry = items.find(item => item.id === id && !isPending(item))
+      if (!entry || assessedDay(entry) !== current || !validDay(day) || day > today() || day < dateKey(entry.placedAt)) return false
+      entry.assessedOn = day
+      return true
+    })
+    if (!saved) {
+      error.textContent = saved === false ? 'The date or placement changed. Review the placement and try again.'
+        : 'Could not save the assessment date. Try again.'
+      error.hidden = false
+      return
+    }
+    assessmentDialog.close()
+    render()
+    notify('Assessment date saved.')
   }
 
   function exampleData() {
@@ -763,7 +839,7 @@
     const now = Date.now()
     return fixture.flatMap(([facility, area, room, type, results], index) => {
       const placedAt = new Date(now - (index + 1) * 86400000).toISOString()
-      const checkedAt = new Date(now - (index + 1) * 86400000 + 3600000).toISOString()
+      const checkedAt = new Date(now - index * 86400000).toISOString()
       return results.map((outcome, surface) => ({
         id: makeId(), facility, area, room, type, surface: presets[surface], placedAt, outcome, checkedAt: outcome ? checkedAt : '',
       }))
@@ -808,6 +884,10 @@
     return `Facility: ${document.querySelector('#filter-facility').selectedOptions[0].text} | Ward or area: ${document.querySelector('#filter-area').selectedOptions[0].text}`
   }
 
+  function reportDateLine() {
+    return `${dates[filters.basis]}: ${filters.from || filters.to ? `${filters.from || 'Any start'} to ${filters.to || 'Any end'}` : 'All dates'}`
+  }
+
   function photoReport(trigger) {
     const { matches, total } = reportData()
     const items = matches.filter(entry => photoKeys(entry).length)
@@ -816,7 +896,8 @@
         photos: entry.photos,
         surface: entry.surface,
         location: areaName(entry),
-        date: dateKey(entry.placedAt),
+        placedOn: dateKey(entry.placedAt),
+        assessedOn: assessedDay(entry),
         outcome: outcomes[entry.outcome] ?? 'Pending',
       }))
     if (!items.length) return
@@ -825,7 +906,7 @@
       details: [
         ...(example ? ['Example data'] : []),
         reportLocationLine(),
-        `Placement dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
+        reportDateLine(),
         `Photos shown for ${items.length} of ${total.placed} placements in this report.`,
         rateDefinition,
       ],
@@ -844,7 +925,7 @@
       details: [
         `Grouped by ${groups[filters.group].toLowerCase()}`,
         reportLocationLine(),
-        `Placement dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
+        reportDateLine(),
         rateDefinition,
       ],
       table: document.querySelector('#results-table'),
@@ -861,7 +942,7 @@
         notes: [
           `Fluorescent Marker Audit${example ? ' | EXAMPLE DATA' : ''}`,
           reportLocationLine(),
-          `Placement dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
+          reportDateLine(),
           rateDefinition,
         ],
         headers: [groups[filters.group], ...columns],
@@ -909,6 +990,8 @@
       case 'custom': addCustomSurface(); break
       case 'before-photos': editBeforePhotos(button); break
       case 'placement-photos': editPlacementPhotos(id, button); break
+      case 'edit-assessment-date': editAssessmentDate(id, button); break
+      case 'cancel-assessment-date': assessmentDialog.close(); break
       case 'photo-report': photoReport(button); break
       case 'manage-surfaces':
         surfaceDialog.querySelector('#custom-surface-status').textContent = ''
@@ -992,6 +1075,12 @@
   })
 
   document.addEventListener('change', event => {
+    if (event.target.id === 'assessment-date') {
+      const day = event.target.value
+      assessmentDate = day === today() ? '' : day
+      if (!day) event.target.value = today()
+      return
+    }
     if (Object.hasOwn(event.target.dataset, 'wardPicker')) {
       const { value } = event.target
       customArea = value === 'custom'
@@ -1025,6 +1114,9 @@
     } else if (event.target.id === 'add-facility-form') {
       event.preventDefault()
       await addFacility(event.target)
+    } else if (event.target.id === 'assessment-form') {
+      event.preventDefault()
+      await saveAssessmentDate(event.target)
     }
   })
 
@@ -1056,6 +1148,17 @@
   facilityDialog.addEventListener('close', () => {
     const target = facilityDialog.returnValue === 'saved' ? '#place-area' : '#add-facility'
     document.querySelector(target)?.focus({ preventScroll: true })
+  })
+  assessmentDialog.addEventListener('close', () => {
+    document.getElementById(dateEdit?.triggerId)?.focus({ preventScroll: true })
+    dateEdit = null
+  })
+
+  window.addEventListener('focus', () => {
+    const field = document.querySelector('#assessment-date')
+    if (!field) return
+    field.max = today()
+    if (!assessmentDate) field.value = today()
   })
 
   document.querySelector('.skip-link').addEventListener('click', event => {

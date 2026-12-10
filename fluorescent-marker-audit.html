@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#f4f6f2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Fluorescent Marker Audit</title>
-  <link rel="stylesheet" href="./marker-audit.css?v=6">
+  <link rel="stylesheet" href="./marker-audit.css?v=7">
   <link rel="stylesheet" href="./email-report.css?v=1">
   <link rel="stylesheet" href="./marker-photos.css?v=3">
   <script defer src="./vendor/jszip.min.js"></script>
   <script defer src="./xlsx.js?v=6"></script>
   <script defer src="./email-report.js?v=1"></script>
   <script defer src="./audit-reset.js?v=1"></script>
-  <script defer src="./marker-photos.js?v=2"></script>
-  <script defer src="./marker-audit.js?v=10"></script>
+  <script defer src="./marker-photos.js?v=3"></script>
+  <script defer src="./marker-audit.js?v=11"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -49,6 +49,21 @@
       <div class="dialog-actions">
         <button type="submit" class="button secondary" value="cancel">Cancel</button>
         <button type="submit" class="button danger" value="remove">Remove placement</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="assessment-dialog" aria-labelledby="assessment-dialog-title">
+    <form id="assessment-form">
+      <h2 id="assessment-dialog-title">Edit assessment date</h2>
+      <p id="assessment-detail"></p>
+      <div class="field">
+        <label for="edit-assessment-date">Assessment date</label>
+        <input type="date" id="edit-assessment-date" name="date" required autofocus>
+      </div>
+      <p id="assessment-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button secondary" data-action="cancel-assessment-date">Cancel</button>
+        <button type="submit" class="button primary">Save date</button>
       </div>
     </form>
   </dialog>

@@ -214,7 +214,8 @@
     return `<h1>${html(title)}</h1><p class="photo-report-meta">${details.map(html).join('<br>')}</p>
       <div class="photo-report-stats">${metrics.map(([label, value]) => `<div><span>${html(label)}</span><strong>${html(value)}</strong></div>`).join('')}</div>
       <h2>Photo evidence</h2>${items.map(item => `<article class="photo-report-pair">
-        <header class="photo-report-top"><div><h3>${html(item.surface)}</h3><p>${html(item.location)} · ${html(item.date)}</p></div>
+        <header class="photo-report-top"><div><h3>${html(item.surface)}</h3><p>${html(item.location)}</p>
+          <p>Placed ${html(item.placedOn)}${item.assessedOn ? ` · Assessed ${html(item.assessedOn)}` : ''}</p></div>
           <span class="photo-report-outcome">${html(item.outcome)}</span></header>
         <div class="photo-report-images">${Object.entries(phases).map(([phase, label]) => {
           const src = sources.get(item.photos[phase])

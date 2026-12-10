@@ -111,6 +111,9 @@ main:focus { outline: none; }
 .next-link svg { width: 16px; height: 16px; }
 
 .queue-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 11px; margin-bottom: 13px; }
+.assessment-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(128px, 180px); align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: 12px; }
+.assessment-bar label { color: var(--green-dark); font-size: 14px; font-weight: 720; }
+.assessment-bar p { color: var(--muted); font-size: 12px; }
 .segment { display: inline-flex; align-items: stretch; gap: 4px; padding: 4px; border: 1px solid #d7e3d9; border-radius: 11px; background: #eaf0ea; }
 .segment button { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 11px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #3a5045; font-size: 13px; font-weight: 700; }
 .segment button[aria-pressed="true"] { border-color: #d6e3d9; background: var(--paper); color: var(--green-dark); box-shadow: 0 1px 3px #1936260e; }
@@ -140,7 +143,10 @@ main:focus { outline: none; }
 .blank { display: grid; justify-items: center; gap: 7px; padding: 35px 15px; text-align: center; }
 .blank .button { margin-top: 5px; }
 
-.report-filters { display: grid; grid-template-columns: 1fr 1.15fr 1.15fr 1fr 1fr; gap: 10px; padding: 15px; }
+.report-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 15px; }
+.report-date-help { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+#assessment-dialog .field { margin-top: 12px; }
+#assessment-error { color: var(--rust); }
 .report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin-top: 13px; }
 .stat { padding: 15px; }
 .stat > span { font-size: 13px; font-weight: 700; color: var(--muted); }
