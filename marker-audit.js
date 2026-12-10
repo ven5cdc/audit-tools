@@ -129,6 +129,7 @@
   const workspace = () => example ?? live
   const entries = () => workspace().entries
   let placement = placementDefaults()
+  let customArea = false
   let selected = new Set()
   let newSurface = ''
   const draftPhotos = new Map()
@@ -142,6 +143,7 @@
 
   function resetSelections() {
     placement = placementDefaults()
+    customArea = false
     selected.clear()
     draftPhotos.clear()
     newSurface = ''
@@ -223,6 +225,26 @@
     </div>`
   }
 
+  function wardField(areas) {
+    const saved = areas.find(area => normalize(area) === normalize(placement.area))
+    const useCustom = customArea || Boolean(placement.area && !saved)
+    if (!areas.length) {
+      return `<label for="place-area">Ward or area</label>
+        <input id="place-area" name="area" maxlength="80" value="${html(placement.area)}" placeholder="e.g. East wing" required>`
+    }
+    const value = useCustom ? 'custom' : saved ? JSON.stringify(saved) : ''
+    return `<label for="place-area">Ward or area</label>
+      <select id="place-area" data-ward-picker required>
+        ${option('', 'Choose a ward or area', value)}
+        ${areas.map(area => option(JSON.stringify(area), area, value)).join('')}
+        ${option('custom', 'Add a ward or area', value)}
+      </select>
+      ${useCustom ? `<div class="field custom-ward">
+        <label for="place-custom-area">New ward or area</label>
+        <input id="place-custom-area" name="area" maxlength="80" value="${html(placement.area)}" placeholder="e.g. East wing" required>
+      </div>` : ''}`
+  }
+
   function locationSuggestions() {
     const known = workspace().locations
     const local = known.filter(location => normalize(location.facility) === normalize(placement.facility))
@@ -258,7 +280,7 @@
             </div>
             <div class="placement-fields">
               ${textField('facility', 'Facility', facility, 'Facility name')}
-              ${textField('area', 'Ward or area', area, 'e.g. East wing')}
+              <div class="field" id="placement-ward">${wardField(area)}</div>
               ${textField('room', 'Room or zone (optional)', room, 'e.g. Room 204', false)}
               <div class="field"><label for="place-type">Cleaning type</label>
                 <select id="place-type" name="type">${options(cleaningTypes, placement.type)}</select></div>
@@ -575,6 +597,7 @@
     }
     draftPhotos.clear()
     placement = { ...placement, facility, area: areas.length === 1 ? areas[0] : '', room: '' }
+    customArea = false
     render()
     facilityDialog.close('saved')
     notify('Facility saved.')
@@ -603,6 +626,7 @@
     }
     if (matches(placement)) {
       for (const field of ['facility', 'area', 'room'].slice(Math.max(0, path.length - 1))) placement[field] = ''
+      if (path.length < 3) customArea = false
       draftPhotos.clear()
     }
     render()
@@ -667,7 +691,7 @@
 
   async function place(form) {
     const data = new FormData(form)
-    const context = Object.fromEntries(Object.keys(placement).map(name => [name, data.get(name).trim()]))
+    const context = Object.fromEntries(Object.keys(placement).map(name => [name, (data.get(name) ?? placement[name]).trim()]))
     if (!context.facility || !context.area) {
       notify('Enter the facility and ward or area.')
       document.getElementById(context.facility ? 'place-area' : 'place-facility').focus()
@@ -702,6 +726,7 @@
     selected.clear()
     draftPhotos.clear()
     placement = saved.place
+    customArea = false
     render()
     const skipped = surfaces.length - saved.count
     notify(`${saved.count} ${saved.count === 1 ? 'placement' : 'placements'} saved.${skipped ? ` ${skipped} already pending at this location.` : ''}`)
@@ -934,6 +959,27 @@
     }
   })
 
+  function updatePlacement(name, value) {
+    if (normalize(placement[name]) !== normalize(value)) {
+      const downstream = { facility: ['area', 'room'], area: ['room'] }[name] ?? []
+      if (name !== 'type' && placement[name].trim() && draftPhotos.size) {
+        draftPhotos.clear()
+        const count = document.querySelector('#before-photo-count')
+        if (count) count.textContent = ''
+        notify('Location changed. Add before photos for the new location.')
+      }
+      if (name === 'facility') customArea = false
+      for (const field of downstream) {
+        placement[field] = ''
+        document.getElementById(`place-${field}`).value = ''
+      }
+    }
+    placement[name] = value
+    const suggestions = locationSuggestions()
+    if (name === 'facility') document.querySelector('#placement-ward').innerHTML = wardField(suggestions.area)
+    document.querySelector('#saved-room').innerHTML = options(suggestions.room)
+  }
+
   document.addEventListener('input', event => {
     const { id, name, value } = event.target
     if (id === 'queue-search') {
@@ -941,27 +987,18 @@
       document.querySelector('#queue-results').innerHTML = queue()
     } else if (id === 'new-surface') {
       newSurface = value
-    } else if (id.startsWith('place-') && Object.hasOwn(placement, name)) {
-      if (normalize(placement[name]) !== normalize(value)) {
-        const downstream = { facility: ['area', 'room'], area: ['room'] }[name] ?? []
-        if (name !== 'type' && placement[name].trim() && draftPhotos.size) {
-          draftPhotos.clear()
-          const count = document.querySelector('#before-photo-count')
-          if (count) count.textContent = ''
-          notify('Location changed. Add before photos for the new location.')
-        }
-        for (const field of downstream) {
-          placement[field] = ''
-          document.querySelector(`#place-${field}`).value = ''
-        }
-      }
-      placement[name] = value
-      const suggestions = locationSuggestions()
-      for (const field of ['area', 'room']) document.querySelector(`#saved-${field}`).innerHTML = options(suggestions[field])
-    }
+    } else if (id.startsWith('place-') && Object.hasOwn(placement, name)) updatePlacement(name, value)
   })
 
   document.addEventListener('change', event => {
+    if (Object.hasOwn(event.target.dataset, 'wardPicker')) {
+      const { value } = event.target
+      customArea = value === 'custom'
+      updatePlacement('area', value && !customArea ? JSON.parse(value) : '')
+      document.querySelector('#placement-ward').innerHTML = wardField(locationSuggestions().area)
+      document.getElementById(customArea ? 'place-custom-area' : 'place-area').focus({ preventScroll: true })
+      return
+    }
     if (event.target === locationChoice) {
       locationsDialog.querySelector('#remove-location-choice').disabled = !locationChoice.value || (storageError && !example)
       return

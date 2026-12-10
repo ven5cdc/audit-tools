@@ -69,6 +69,7 @@ main:focus { outline: none; }
 .field > label { display: block; margin-bottom: 4px; color: #374b41; font-size: 13px; font-weight: 700; }
 .field input, .field select { min-width: 0; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #cddbd1; border-radius: 9px; color: var(--ink); background: #fcfdfb; }
 .field input::placeholder { color: #687b70; }
+.custom-ward { margin-top: 8px; }
 .surface-chooser { margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--line); }
 .surface-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .surface-button { display: flex; align-items: center; gap: 7px; min-height: 45px; padding: 7px 8px; border: 1px solid #d8e3db; border-radius: 9px; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 650; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }

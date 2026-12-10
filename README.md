@@ -44,7 +44,7 @@ In Hand Hygiene, use **Add facility** in **Live audit** to save and switch to a 
 
 ## Fluorescent Marker Audit
 
-Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, use **Add facility** to save a facility and its wards in advance. Choose or type a facility and ward or area, add an optional room or zone, and select the surfaces you marked. Add custom surface labels as needed or use **Manage custom surfaces** to remove a choice from the picker. Save one placement per marked spot.
+Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, use **Add facility** to save a facility and its wards in advance. Choose or type the facility. If it has saved wards, use the **Ward or area** dropdown or choose **Add a ward or area** to type a new one. Enter an optional room or zone and select the surfaces you marked. Use **Manage custom surfaces** to remove a surface choice. Save one placement per marked spot.
 
 In **Mark surfaces → Manage saved locations**, remove a facility, ward, room, or all location suggestions. **Manage custom surfaces** also lets you clear all custom surface choices. Report groups still use the locations and surfaces recorded on each placement.
 
