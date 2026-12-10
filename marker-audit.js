@@ -6,6 +6,7 @@
   const dialog = document.querySelector('#remove-dialog')
   const surfaceDialog = document.querySelector('#surface-dialog')
   const locationsDialog = document.querySelector('#locations-dialog')
+  const facilityDialog = document.querySelector('#facility-dialog')
   const locationChoice = locationsDialog.querySelector('#saved-location-choice')
   const outcomes = {
     full: 'Fully removed',
@@ -250,7 +251,11 @@
       + `<div class="mark-layout">
         <form class="card placement" id="placement-form">
           <section aria-labelledby="location-heading">
-            <div class="card-heading"><span class="section-icon">${icon('pin')}</span><h2 id="location-heading">Placement location</h2></div>
+            <div class="card-heading placement-location-heading">
+              <div><span class="section-icon">${icon('pin')}</span><h2 id="location-heading">Placement location</h2></div>
+              <button type="button" class="button secondary" id="add-facility" data-action="add-facility" aria-haspopup="dialog"${storageError && !example ? ' disabled' : ''}>
+                ${icon('plus')} Add facility</button>
+            </div>
             <div class="placement-fields">
               ${textField('facility', 'Facility', facility, 'Facility name')}
               ${textField('area', 'Ward or area', area, 'e.g. East wing')}
@@ -525,6 +530,48 @@
         return `<optgroup label="${html(facility)}">${option(key(facility), `Entire facility · ${facility}`, previous)}${choices}</optgroup>`
       }).join('')
     locationsDialog.querySelector('#remove-location-choice').disabled = !locationChoice.value || (storageError && !example)
+  }
+
+  async function addFacility(form) {
+    if (busy) return
+    const data = new FormData(form)
+    const facility = data.get('facility').trim()
+    const areas = distinct(data.get('areas').split(/\r?\n/).map(area => area.trim()).filter(Boolean))
+    const error = facilityDialog.querySelector('#new-facility-error')
+    const fail = message => {
+      error.textContent = message
+      error.hidden = false
+    }
+    if (!facility) {
+      fail('Enter a facility name.')
+      form.elements.facility.focus()
+      return
+    }
+    if (areas.some(area => area.length > 80)) {
+      fail('Use up to 80 characters for each ward or area.')
+      form.elements.areas.focus()
+      return
+    }
+    const saved = await change(current => {
+      if (current.locations.some(location => normalize(location.facility) === normalize(facility))) return false
+      const locations = areas.map(area => ({ facility, area }))
+      if (areas.length !== 1) locations.push({ facility, area: '' })
+      current.locations = savedLocations([...current.locations, ...locations])
+      return true
+    })
+    if (saved === false) {
+      fail('This facility is already saved. Choose it in the Facility field.')
+      return
+    }
+    if (!saved) {
+      fail('Could not save the facility. Check browser storage and try again.')
+      return
+    }
+    draftPhotos.clear()
+    placement = { ...placement, facility, area: areas.length === 1 ? areas[0] : '', room: '' }
+    render()
+    facilityDialog.close('saved')
+    notify('Facility saved.')
   }
 
   async function removeSavedLocation() {
@@ -845,6 +892,16 @@
         renderLocationManager()
         locationsDialog.showModal()
         break
+      case 'add-facility':
+        facilityDialog.querySelector('form').reset()
+        facilityDialog.querySelector('#new-facility-error').hidden = true
+        facilityDialog.querySelector('#facility-dialog-help').textContent = draftPhotos.size
+          ? 'Save the current placements first if you want to keep their before photos.'
+          : 'Save a facility and its wards before marking surfaces.'
+        facilityDialog.returnValue = ''
+        facilityDialog.showModal()
+        break
+      case 'cancel-add-facility': facilityDialog.close(); break
       case 'remove-location-choice': await removeSavedLocation(); break
       case 'close-locations': locationsDialog.close(); break
       case 'show-pending':
@@ -918,9 +975,13 @@
   })
 
   document.addEventListener('submit', async event => {
-    if (event.target.id !== 'placement-form') return
-    event.preventDefault()
-    await place(event.target)
+    if (event.target.id === 'placement-form') {
+      event.preventDefault()
+      await place(event.target)
+    } else if (event.target.id === 'add-facility-form') {
+      event.preventDefault()
+      await addFacility(event.target)
+    }
   })
 
   dialog.addEventListener('close', async () => {
@@ -947,6 +1008,10 @@
   locationsDialog.addEventListener('close', () => {
     const trigger = document.querySelector('#manage-locations') ?? document.querySelector('#place-facility')
     trigger?.focus({ preventScroll: true })
+  })
+  facilityDialog.addEventListener('close', () => {
+    const target = facilityDialog.returnValue === 'saved' ? '#place-area' : '#add-facility'
+    document.querySelector(target)?.focus({ preventScroll: true })
   })
 
   document.querySelector('.skip-link').addEventListener('click', event => {

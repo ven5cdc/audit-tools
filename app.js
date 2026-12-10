@@ -201,23 +201,26 @@
 
   function auditLocation(session) {
     const facility = auditFacility(state().settings, session.facilityId)
-    if (!facility) return '<p class="audit-location"><a href="#settings">Add a facility in Settings to start auditing.</a></p>'
+    const unavailable = storageError && !demo
+    const facilityRow = `<div class="audit-location-heading">
+      <div class="audit-facility-summary">
+        <span>Facility</span><strong id="audit-facility" title="${escape(facility?.name ?? '')}">${escape(facility?.name ?? 'No facility selected')}</strong>
+      </div>
+      ${button('add-facility', 'Add facility', 'plus', { className: 'location-add', extra: disabled(unavailable) })}
+    </div>`
+    if (!facility) return `<div class="audit-location">${facilityRow}<p class="help">Add a facility to start auditing.</p></div>`
     const areas = session.area && !facility.areas.includes(session.area)
       ? [...facility.areas, session.area] : facility.areas
-    const unavailable = storageError && !demo
-    return `<div class="audit-location">
+    return `<div class="audit-location">${facilityRow}<div class="audit-area-row">
       <div class="field">
-        <div class="audit-location-heading">
-          <label for="audit-area">Ward or area</label>
-          <span id="audit-facility">${escape(facility.name)}</span>
-        </div>
+        <label for="audit-area">Ward or area</label>
         <select id="audit-area" aria-describedby="audit-facility"${disabled(unavailable)}>
           <option value="" disabled${session.area ? '' : ' selected'}>Choose a ward or area</option>
           ${options(areas, session.area)}
         </select>
       </div>
       ${button('location', 'Location options', 'building', { className: 'location-button', extra: disabled(unavailable) })}
-    </div>`
+    </div></div>`
   }
 
   function capture(session) {
@@ -533,24 +536,29 @@
     refreshLocationSuggestions()
   }
 
-  function editFacility(facility) {
+  function editFacility(facility, useForAudit = false) {
     const selected = facility ? settingId(facility) : ''
     const areas = facility?.areas ?? []
-    openDialog(facility ? 'Edit facility' : 'Add facility', 'Choose the setting, then build the list of locations you audit.',
-      `<div class="field"><label for="facility-name">Facility name</label>
-        <input id="facility-name" name="facility-name" required maxlength="80" value="${escape(facility?.name ?? '')}"></div>`
-      + settingField(selected)
-      + `<div class="field" id="custom-setting" hidden>
+    openDialog(facility ? 'Edit facility' : 'Add facility', 'Name the facility, choose a care setting, and add its audit locations.',
+      `<div class="facility-identity">
+        <div class="field"><label for="facility-name">Facility name</label>
+          <input id="facility-name" name="facility-name" required maxlength="80" placeholder="e.g. Riverside Care Center"
+            value="${escape(facility?.name ?? '')}"></div>
+        ${settingField(selected)}
+      </div>
+      <p class="facility-setting-help">Choose Other or custom if the listed care settings don’t fit.</p>
+      <div class="field" id="custom-setting" hidden>
           <label for="facility-setting-name">Custom setting name</label>
           <input id="facility-setting-name" name="facility-setting-name" maxlength="80" placeholder="Optional"
             value="${escape(facility?.settingName ?? '')}">
         </div>
         <section class="facility-suggestions" id="facility-suggestions" aria-label="Suggested locations" hidden></section>
         <div class="field"><label for="facility-areas">Wards or areas, one per line</label>
-          <textarea id="facility-areas" name="facility-areas" rows="4" required aria-describedby="location-list-help">${escape(areas.join('\n'))}</textarea>
+          <textarea id="facility-areas" name="facility-areas" rows="4" required placeholder="e.g. East wing"
+            aria-describedby="location-list-help">${escape(areas.join('\n'))}</textarea>
           <small class="help" id="location-list-help">Tap suggestions to add or remove them, or type the facility’s own names.</small>
         </div>
-        <p id="facility-error" class="form-error" role="alert" hidden></p>`, 'Save facility', async data => {
+        <p id="facility-error" class="form-error" role="alert" hidden></p>`, useForAudit ? 'Save and use facility' : 'Save facility', async data => {
         const name = data.get('facility-name').trim()
         const setting = data.get('facility-type')
         const type = facilityTypes[setting]
@@ -586,12 +594,16 @@
             delete archived.archived
           } else facilities.push(saved)
           const active = latest.round
-          if (!active.facilityId) active.facilityId = saved.id
+          if (useForAudit) {
+            active.facilityId = saved.id
+            active.area = locations.length === 1 ? locations[0] : ''
+          } else if (!active.facilityId) active.facilityId = saved.id
           if (active.facilityId === saved.id && !locations.includes(active.area)) active.area = ''
         })) {
           if (!sameLocation(previous, state().round)) drafts.clear()
           dialog.close()
           render()
+          if (useForAudit && locations.length > 1) document.querySelector('#audit-area')?.focus({ preventScroll: true })
           notify('Facility saved.')
         }
       })
@@ -973,7 +985,7 @@
       case 'location': chooseLocation(); break
       case 'new-round': newRound(); break
       case 'headcounts': editHeadcounts(); break
-      case 'add-facility': editFacility(); break
+      case 'add-facility': editFacility(undefined, page() === 'audit'); break
       case 'edit-facility': editFacility(facilityById(state().settings, value)); break
       case 'remove-facility': removeFacility(auditFacility(state().settings, value)); break
       case 'list-default': {

@@ -61,6 +61,8 @@ main:focus { outline: none; }
 .card-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 13px; }
 .card-heading h2, .location-header h2, .report-heading h2, .blank h2 { font-size: 18px; font-weight: 760; letter-spacing: -.025em; }
 .card-heading p, .quiet, .location-header p, .report-heading p, .blank p, .report-foot { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.placement-location-heading { flex-wrap: wrap; justify-content: space-between; }
+.placement-location-heading > div { display: flex; align-items: center; gap: 10px; }
 .section-icon { width: 36px; height: 36px; display: inline-grid; place-items: center; flex: none; border-radius: 9px; color: var(--green); background: var(--mint); }
 .placement-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field { min-width: 0; }
@@ -83,6 +85,10 @@ main:focus { outline: none; }
 .custom-surface-list li span { min-width: 0; overflow-wrap: anywhere; }
 #custom-surface-status:empty { margin: 0; }
 #locations-dialog .field { margin-top: 12px; }
+#facility-dialog .field { margin-top: 13px; }
+#facility-dialog textarea { display: block; width: 100%; padding: 8px 10px; border: 1px solid #cddbd1; border-radius: 9px; color: var(--ink); background: #fcfdfb; font: inherit; resize: vertical; }
+#facility-dialog small { display: block; color: var(--muted); margin-top: 4px; }
+#new-facility-error { color: var(--rust); }
 #saved-location-status:empty { margin: 0; }
 .placement-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--line); }
 .placement-footer > span { color: var(--muted); font-size: 13px; font-weight: 650; }

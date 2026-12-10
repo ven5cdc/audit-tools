@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f4f6f2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Fluorescent Marker Audit</title>
-  <link rel="stylesheet" href="./marker-audit.css?v=4">
+  <link rel="stylesheet" href="./marker-audit.css?v=5">
   <link rel="stylesheet" href="./email-report.css?v=1">
   <link rel="stylesheet" href="./marker-photos.css?v=1">
   <script defer src="./vendor/jszip.min.js"></script>
@@ -14,7 +14,7 @@
   <script defer src="./email-report.js?v=1"></script>
   <script defer src="./audit-reset.js?v=1"></script>
   <script defer src="./marker-photos.js?v=1"></script>
-  <script defer src="./marker-audit.js?v=6"></script>
+  <script defer src="./marker-audit.js?v=7"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -49,6 +49,26 @@
       <div class="dialog-actions">
         <button type="submit" class="button secondary" value="cancel">Cancel</button>
         <button type="submit" class="button danger" value="remove">Remove placement</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="facility-dialog" aria-labelledby="facility-dialog-title" aria-describedby="facility-dialog-help">
+    <form id="add-facility-form">
+      <h2 id="facility-dialog-title">Add facility</h2>
+      <p id="facility-dialog-help">Save a facility and its wards before marking surfaces.</p>
+      <div class="field">
+        <label for="new-facility-name">Facility name</label>
+        <input id="new-facility-name" name="facility" maxlength="80" placeholder="e.g. Riverside Care Center" required autofocus>
+      </div>
+      <div class="field">
+        <label for="new-facility-areas">Wards or areas (optional)</label>
+        <textarea id="new-facility-areas" name="areas" rows="4" placeholder="e.g. East wing" aria-describedby="new-facility-help"></textarea>
+        <small id="new-facility-help">Enter one location per line. You can add more when you log placements.</small>
+      </div>
+      <p id="new-facility-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button secondary" data-action="cancel-add-facility">Cancel</button>
+        <button type="submit" class="button primary">Save and use facility</button>
       </div>
     </form>
   </dialog>

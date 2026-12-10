@@ -40,11 +40,11 @@ Each browser profile has its own dataset. Export reports you need to keep before
 
 In either app, **Reports → Reset audit data** clears all audit results for that app in the current browser after confirmation. Reuse your Hand Hygiene facility presets, roles, and reporting settings, or the Marker Audit facility, ward, and surface choices, for your next audit.
 
-In Hand Hygiene, **Settings → Facilities and locations** lets you remove a facility from the audit picker or edit its wards. In **Observation lists**, use **Use defaults** for an individual list and choose **Save lists** to apply it. Previously recorded locations and labels are available in reports.
+In Hand Hygiene, use **Add facility** in **Live audit** to save and switch to a facility during the round. In **Settings → Facilities and locations**, add or edit a facility’s wards or remove it from the picker. In **Observation lists**, use **Use defaults** for an individual list and choose **Save lists** to apply it. Previously recorded locations and labels are available in reports.
 
 ## Fluorescent Marker Audit
 
-Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, enter the facility and ward or area, add an optional room or zone, and select the surfaces you marked. Add custom surface labels as needed or use **Manage custom surfaces** to remove a choice from the picker. Save one placement per marked spot.
+Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, use **Add facility** to save a facility and its wards in advance. Choose or type a facility and ward or area, add an optional room or zone, and select the surfaces you marked. Add custom surface labels as needed or use **Manage custom surfaces** to remove a choice from the picker. Save one placement per marked spot.
 
 In **Mark surfaces → Manage saved locations**, remove a facility, ward, room, or all location suggestions. **Manage custom surfaces** also lets you clear all custom surface choices. Report groups still use the locations and surfaces recorded on each placement.
 
