@@ -267,8 +267,14 @@
               data-action="manage-locations" aria-haspopup="dialog">Manage saved locations</button>` : ''}
           </section>
           <section class="surface-chooser" aria-labelledby="surfaces-heading">
-            <div class="card-heading"><span class="section-icon">${icon('mark')}</span><div>
-              <h2 id="surfaces-heading">Surfaces marked</h2><p>Select each spot you marked at this location.</p></div></div>
+            <div class="card-heading surface-picker-heading">
+              <div><span class="section-icon">${icon('mark')}</span><div>
+                <h2 id="surfaces-heading">Surfaces marked</h2><p>Select each spot you marked at this location.</p>
+              </div></div>
+              <button type="button" class="button secondary photo-action" id="before-photos" data-action="before-photos"
+                aria-haspopup="dialog"${!selected.size ? ' disabled' : ''}>${icon('camera')}
+                Add before photos<span id="before-photo-count">${draftPhotos.size ? ` (${draftPhotos.size})` : ''}</span></button>
+            </div>
             <div class="surface-grid">${surfaceChoices()}</div>
             <div class="custom-surface">
               <div class="field"><label for="new-surface">Custom surface</label>
@@ -279,10 +285,7 @@
               data-action="manage-surfaces" aria-haspopup="dialog">Manage custom surfaces</button>` : ''}
           </section>
           <div class="placement-footer">
-            <div class="placement-photo-actions"><span aria-live="polite">${selected.size} selected</span>
-              ${selected.size ? `<button type="button" class="subtle-action" id="before-photos" data-action="before-photos">
-                Before photos<span id="before-photo-count">${draftPhotos.size ? ` (${draftPhotos.size})` : ''}</span></button>` : ''}
-            </div>
+            <span aria-live="polite">${selected.size} selected</span>
             <button type="submit" id="save-placement" class="button primary"${!selected.size || (storageError && !example) ? ' disabled' : ''}>
               Save ${selected.size === 1 ? '1 placement' : selected.size ? `${selected.size} placements` : 'placements'}${icon('arrow')}</button>
           </div>
@@ -299,6 +302,9 @@
 
   function outcomeCard(entry, readonly) {
     const entryId = html(entry.id)
+    const before = entry.photos?.before
+    const after = entry.photos?.after
+    const photoAction = before && after ? 'View photos' : before ? 'Add after photo' : after ? 'Add before photo' : 'Add photos'
     return `<li class="surface-review">
       <div class="surface-review-title">
         <div><h3>${html(entry.surface)}</h3><p>Marked ${dateTimeLabel.format(new Date(entry.placedAt))}
@@ -312,8 +318,8 @@
           ${icon(id)}${label}</button>`).join('')}
       </div>
       <div class="surface-actions">
-        <button type="button" class="subtle-action placement-photos" id="photos-${entryId}" data-action="placement-photos"
-          data-id="${entryId}"${readonly ? ' disabled' : ''}>Photos${photoKeys(entry).length ? ` (${photoKeys(entry).length})` : ''}</button>
+        <button type="button" class="button secondary photo-action" id="photos-${entryId}" data-action="placement-photos"
+          data-id="${entryId}" aria-haspopup="dialog"${readonly ? ' disabled' : ''}>${icon('camera')} ${photoAction}</button>
         <button type="button" class="subtle-action" data-action="${isPending(entry) ? 'ask-remove' : 'pending'}"
           data-id="${entryId}"${readonly ? ' disabled' : ''}>${isPending(entry) ? 'Remove placement' : 'Return to pending'}</button>
       </div>
@@ -612,7 +618,7 @@
     const slots = [...selected].map((surface, index) => ({ id: String(index), surface, label: `Before cleaning · ${surface}` }))
     if (!slots.length) return
     void MarkerPhotos.edit({
-      title: 'Before photos',
+      title: 'Add before photos',
       description: 'Take one photo per marked surface. Save the placements to keep the photos in this browser.',
       slots,
       read: () => new Map(slots.map(({ id, surface }) => [id, draftPhotos.get(surface)])),

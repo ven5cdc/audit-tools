@@ -50,7 +50,7 @@ In **Mark surfaces → Manage saved locations**, remove a facility, ward, room, 
 
 In **Check results**, find the room or surface and record whether the marker was fully removed, partly removed, still present without visible removal, or unable to be assessed. Use **Reviewed** to correct a result. **Reports** groups placements by facility, ward or area, surface, or cleaning type and exports the filtered table to Excel. The full-removal rate divides fully removed placements by assessed placements. Pending and unable-to-assess placements have separate counts.
 
-After selecting surfaces, use **Before photos** to capture or choose an image of each marked spot. Save the placements to keep their photos. In **Check results**, use **Photos** on a placement to add or replace either photo. Frame the surface only and use the same angle for both images. The app saves resized copies in this browser.
+After selecting surfaces, use **Add before photos** to capture or choose an image of each marked spot. Save the placements to keep their photos. In **Check results**, use **Add photos** or **Add after photo** on a placement. Use **View photos** to review or replace a completed pair. Frame the surface only and use the same angle for both images. The app saves resized copies in this browser.
 
 **Reports → Photo report** shows side-by-side images and results for photographed placements within the current facility, ward, and date filters. **Download HTML** saves a self-contained report with the photos embedded. **Print / Save PDF** opens the print dialog. Export the report before clearing browser data or resetting the audit when you need to retain it.
 

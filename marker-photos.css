@@ -6,11 +6,12 @@
 }
 
 .marker-photo-dialog p { font-size: 13px; }
-.placement-footer .placement-photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; }
-.placement-photo-actions > span { color: var(--muted); font-size: 13px; font-weight: 650; }
-.placement-photo-actions .subtle-action { min-height: 44px; color: var(--green); }
-.surface-actions { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px 12px; }
-.surface-actions .placement-photos { color: var(--green); min-height: 44px; }
+.surface-picker-heading { flex-wrap: wrap; justify-content: space-between; }
+.surface-picker-heading > div { display: flex; align-items: center; gap: 10px; }
+.button.secondary.photo-action { background: var(--mint); }
+.button.secondary.photo-action:hover:not(:disabled) { background: #dcece2; }
+#before-photo-count:empty { display: none; }
+.surface-actions { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 12px; }
 .marker-photo-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 13px; }
 .photo-slot { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 10px; }
 .photo-slot h3 { margin-bottom: 5px; font-size: 14px; overflow-wrap: anywhere; }
