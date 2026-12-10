@@ -643,6 +643,7 @@
     if (!slots.length) return
     void MarkerPhotos.edit({
       title: 'Add before photos',
+      location: placement,
       description: 'Take one photo per marked surface. Save the placements to keep the photos in this browser.',
       slots,
       read: () => new Map(slots.map(({ id, surface }) => [id, draftPhotos.get(surface)])),

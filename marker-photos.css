@@ -6,6 +6,9 @@
 }
 
 .marker-photo-dialog p { font-size: 13px; }
+.photo-editor-heading { position: sticky; top: -18px; z-index: 1; margin: -18px -18px 0; padding: 16px 18px 10px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.photo-editor-heading .photo-editor-area { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 5px; color: var(--green-dark); }
+.photo-editor-heading .photo-editor-context { margin-top: 2px; }
 .surface-picker-heading { flex-wrap: wrap; justify-content: space-between; }
 .surface-picker-heading > div { display: flex; align-items: center; gap: 10px; }
 .button.secondary.photo-action { background: var(--mint); }

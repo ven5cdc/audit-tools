@@ -89,9 +89,14 @@
     return dialog
   }
 
-  async function edit({ title, description, slots, read, save, trigger }) {
+  async function edit({ title, location, description, slots, read, save, trigger }) {
     const dialog = photoDialog(title, trigger, 'marker-photo-editor')
-    dialog.innerHTML = `<h2>${html(title)}</h2>
+    const context = location ? [location.facility.trim(), location.room.trim()].filter(Boolean).join(' · ') : ''
+    const heading = `<h2${location ? ' tabindex="-1" autofocus' : ''}>${html(title)}</h2>`
+    dialog.innerHTML = `${location ? `<header class="photo-editor-heading">${heading}
+      <p class="photo-editor-area"><span>Ward or area</span><strong>${html(location.area.trim() || 'Choose in Mark surfaces')}</strong></p>
+      ${context ? `<p class="photo-editor-context">${html(context)}</p>` : ''}
+    </header>` : heading}
       <p>${html(description)}</p><p>Frame just the marked surface and use the same angle for both photos.</p>
       <div class="marker-photo-slots">${slots.map(({ id, label }) => `<section class="photo-slot">
         <h3>${html(label)}</h3><div class="photo-frame" data-preview="${id}">Loading photo…</div>
@@ -104,7 +109,7 @@
       <input type="file" accept="image/*" capture="environment" aria-label="Camera image" hidden>
       <input type="file" accept="image/*" aria-label="Saved image" hidden>
       <p class="photo-status" role="status"></p>
-      <div class="dialog-actions"><button type="button" class="button primary" data-photo-close autofocus>Done</button></div>`
+      <div class="dialog-actions"><button type="button" class="button primary" data-photo-close${location ? '' : ' autofocus'}>Done</button></div>`
     const [camera, fileInput] = dialog.querySelectorAll('input[type=file]')
     const status = dialog.querySelector('.photo-status')
     const urls = new Map()
