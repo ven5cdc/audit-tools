@@ -1,0 +1,63 @@
+.disinfectants { max-width: 1050px; }
+.disinfectant-head { margin-bottom: 20px; }
+.disinfectant-views { display: flex; gap: 8px; margin-bottom: 13px; flex-wrap: wrap; }
+.disinfectant-views [aria-pressed="true"] { color: var(--purple-dark); border-color: #c9bce9; background: var(--lavender); }
+.disinfectant-panel, .disinfectant-product, .label-resources {
+  padding: clamp(17px, 3vw, 25px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.disinfectant-panel > label:first-child, .disinfectant-filters label { display: block; margin-bottom: 3px; font-weight: 700; }
+.disinfectant-help { color: var(--muted); font-size: 14px; }
+.disinfectant-search, .scan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.disinfectant-search input, .disinfectant-filters input, .disinfectant-filters select {
+  min-width: 0;
+  min-height: 45px;
+  padding: 8px 12px;
+  border: 1px solid #cfced7;
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+}
+.disinfectant-search input { flex: 1 1 220px; }
+.disinfectant-error { color: #a02f42; margin-top: 7px; font-weight: 600; }
+.disinfectant-error:empty, .disinfectant-status:empty, #scan-status:empty, #scan-options:empty { display: none; }
+.photo-scan-panel { border-top: 1px solid var(--border); margin-top: 17px; padding-top: 15px; }
+.photo-scan-panel h2, .label-resources h2 { font-size: 19px; margin-bottom: 4px; }
+#scan-status { margin-top: 9px; }
+.disinfectant-filters, .disinfectant-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.disinfectant-filters input, .disinfectant-filters select { width: 100%; }
+.healthcare-filter { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 12px 0; }
+.healthcare-filter input { width: 17px; height: 17px; accent-color: var(--purple); }
+.disinfectant-panel a, .disinfectant-product a { font-weight: 650; }
+.disinfectant-panel > p:has(#list-source) { margin-top: 8px; }
+.disinfectant-status { margin: 11px 0; font-size: 14px; color: var(--muted); }
+.disinfectant-summary { margin: 9px 0 13px; }
+.disinfectant-summary p { margin: 5px 0; }
+.disinfectant-summary h2 { font-size: 23px; overflow-wrap: anywhere; }
+.disinfectant-product { min-width: 0; display: grid; align-content: start; gap: 11px; }
+.disinfectant-product h3 { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.disinfectant-claim { color: var(--purple-dark); font-size: 13px; font-weight: 700; }
+.contact-times { display: grid; gap: 6px; padding: 10px 12px; border-radius: 9px; background: var(--lavender); }
+.contact-times h4 { margin: 0; font-size: 13px; }
+.contact-times dl, .product-details { margin: 0; display: grid; gap: 6px; }
+.contact-times dl div { display: flex; justify-content: space-between; gap: 12px; }
+.contact-times dd { text-align: right; font-weight: 750; color: var(--purple-dark); }
+.contact-times dd, .product-details dd { margin: 0; overflow-wrap: anywhere; }
+.product-details div { display: grid; grid-template-columns: minmax(91px, 1fr) 2fr; gap: 6px; font-size: 13px; }
+.product-details dt { font-weight: 650; color: var(--muted); }
+.healthcare-note { font-size: 13px; font-weight: 650; }
+.healthcare-note.listed { color: var(--green); }
+.healthcare-note.review { color: var(--amber); }
+.product-links { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 6px; font-size: 13px; }
+.label-resources { margin-top: 18px; }
+.label-resources p + p { margin-top: 7px; }
+.label-resources ul { margin: 10px 0; padding-inline-start: 20px; }
+#show-more { margin-top: 12px; }
+@media (max-width: 650px) {
+  .disinfectant-filters, .disinfectant-grid { grid-template-columns: minmax(0, 1fr); }
+  .disinfectant-search input { flex-basis: 100%; }
+  .disinfectant-search .button { flex: 1; }
+}

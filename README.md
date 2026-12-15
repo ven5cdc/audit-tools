@@ -2,6 +2,8 @@
 
 Rounds Audit is a browser-based observation tool for hand hygiene and transmission-based precautions. Open the [Infection Prevention Tools home page](index.html) and choose [Hand hygiene audit](hand-hygiene-audit.html) to get started. **Try example data** opens a separate practice workspace that resets when you leave it.
 
+The home page also links to [EPA Disinfectant Lookup](disinfectant-lookup.html). Enter an EPA Reg. No. or scan a close-up photo of that part of the label. Compare the suggested number with the bottle before looking it up. Results link to current EPA lists and label records and show the wet contact time for each claim when EPA provides one. Follow the label and facility policy.
+
 ## Publish on GitHub Pages
 
 1. Create a GitHub repository for the app. Put the contents of this folder at the repository root, including the `vendor` folder and the empty `.nojekyll` file.
@@ -9,6 +11,12 @@ Rounds Audit is a browser-based observation tool for hand hygiene and transmissi
 3. When the deployment finishes, open the URL shown under **Settings → Pages**.
 
 The site is static and uses relative paths. It needs no build, login, database, or external script service. [GitHub Pages publishing documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+### Refresh the EPA lookup data
+
+From this folder, run `pwsh -File tools/refresh-disinfectants.ps1` with access to epa.gov. The script regenerates `disinfectant-data.js` from Lists B, G, H, K, L, M, N, P, Q, and S. Review changes before publishing. The app shows the snapshot date and links directly to EPA for verification.
+
+Photo recognition uses a same-origin [Tesseract.js 6.0.1](https://github.com/naptha/tesseract.js/tree/v6.0.1) browser worker, [Tesseract.js Core 6.0.0](https://github.com/naptha/tesseract.js-core), and the [English language model](https://www.npmjs.com/package/@tesseract.js-data/eng/v/1.0.0). Licenses are in `vendor/ocr`. The browser processes photos without uploading them. Use the hosted HTTPS page or a local web server to test scanning. Manual lookup also works from the local HTML file.
 
 ## Run a round
 

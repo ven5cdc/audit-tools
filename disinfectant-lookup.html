@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f5">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>EPA Disinfectant Lookup | Infection Prevention Tools</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./disinfectant-lookup.css">
+  <script defer src="./disinfectant-data.js"></script>
+  <script defer src="./disinfectant-lookup.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lookup</a>
+  <header class="topbar">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="./index.html">Infection Prevention Tools</a>
+      <span class="slash" aria-hidden="true">/</span>
+      <strong>Disinfectants</strong>
+    </nav>
+  </header>
+  <main class="disinfectants" id="main">
+    <header class="page-head disinfectant-head">
+      <div>
+        <h1>EPA disinfectant lookup</h1>
+        <p>Check a product against EPA pathogen lists and find the wet contact time for each listed claim.</p>
+      </div>
+    </header>
+
+    <div class="disinfectant-views" aria-label="Lookup views" role="group">
+      <button class="button" type="button" aria-pressed="true" aria-controls="lookup-view">Find a product</button>
+      <button class="button" type="button" aria-pressed="false" aria-controls="browse-view">Browse EPA lists</button>
+    </div>
+
+    <section id="lookup-view" aria-label="Find a product">
+      <form id="registration-form" class="disinfectant-panel" novalidate>
+        <label for="registration">EPA registration number</label>
+        <p class="disinfectant-help" id="registration-help">Find <strong>EPA Reg. No.</strong> on the bottle. It has two or three groups of numbers, like 12345-12 or 12345-12-678.</p>
+        <div class="disinfectant-search">
+          <input id="registration" name="registration" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="12345-12" maxlength="48" aria-describedby="registration-help registration-error">
+          <button class="button primary" type="submit">Look up</button>
+          <button class="button" type="button" id="scan-toggle" aria-expanded="false" aria-controls="photo-scan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h4l2-2h4l2 2h4v13H4z"/><circle cx="12" cy="12.5" r="3"/>
+            </svg>
+            Scan label
+          </button>
+        </div>
+        <p class="disinfectant-error" id="registration-error" role="alert"></p>
+
+        <section id="photo-scan" class="photo-scan-panel" aria-labelledby="scan-title" hidden>
+          <h2 id="scan-title">Add a photo of the EPA Reg. No.</h2>
+          <p class="disinfectant-help">Get close to the number and avoid glare. Photos are read on this device and are never uploaded or saved by this app.</p>
+          <div class="scan-actions">
+            <button class="button" type="button" id="take-label-photo">Take photo</button>
+            <button class="button" type="button" id="choose-label-photo">Choose photo</button>
+            <input type="file" id="label-camera" accept="image/*" capture="environment" hidden>
+            <input type="file" id="label-file" accept="image/*" hidden>
+          </div>
+          <p id="scan-status" class="disinfectant-help" role="status"></p>
+          <div id="scan-options" class="scan-actions"></div>
+        </section>
+        <noscript>Enable JavaScript to search the lists and scan labels. The EPA and CDC source links below work without JavaScript.</noscript>
+      </form>
+      <p id="lookup-status" class="disinfectant-status" role="status"></p>
+      <div id="lookup-results"></div>
+    </section>
+
+    <section id="browse-view" aria-label="Browse EPA lists" hidden>
+      <div class="disinfectant-panel">
+        <div class="disinfectant-filters">
+          <div>
+            <label for="list-select">EPA list by pathogen</label>
+            <select id="list-select"></select>
+          </div>
+          <div>
+            <label for="list-filter">Filter products</label>
+            <input id="list-filter" type="search" placeholder="Name, ingredient, or EPA Reg. No." autocomplete="off">
+          </div>
+        </div>
+        <label class="healthcare-filter"><input id="healthcare-filter" type="checkbox"> Healthcare use listed</label>
+        <p id="list-description" class="disinfectant-help"></p>
+        <p><a id="list-source" href="https://www.epa.gov/pesticide-registration/selected-epa-registered-disinfectants">Open the current EPA list ↗</a></p>
+      </div>
+      <p id="browse-status" class="disinfectant-status" role="status"></p>
+      <div id="browse-results" class="disinfectant-grid"></div>
+      <button type="button" class="button" id="show-more" hidden>Show more products</button>
+    </section>
+
+    <aside class="label-resources" aria-labelledby="label-heading">
+      <h2 id="label-heading">Before you disinfect</h2>
+      <p>Check the exact product label and facility policy for the target pathogen, use site, surface, pre-cleaning, dilution, application, and protective equipment. Keep the surface visibly wet for the full contact time on the label.</p>
+      <p>Use the EPA lists as a starting point. They may omit products with relevant label directions. For medical devices, follow the device manufacturer’s reprocessing instructions and facility policy.</p>
+      <ul>
+        <li><a href="https://www.epa.gov/pesticide-registration/selected-epa-registered-disinfectants">EPA disinfectant list directory</a></li>
+        <li><a href="https://ordspub.epa.gov/ords/pesticides/f?p=PPLS:1">EPA registered product label search</a></li>
+        <li><a href="https://www.cdc.gov/project-firstline/hcp/training/infographic-disinfect-label.html">CDC Project Firstline · How to read a disinfectant label</a></li>
+        <li><a href="https://www.cdc.gov/project-firstline/hcp/training/evs-clean-carts.html">CDC Project Firstline · Clean and safe carts for EVS</a></li>
+      </ul>
+      <p id="data-date" class="disinfectant-help"></p>
+    </aside>
+  </main>
+</body>
+</html>
