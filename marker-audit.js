@@ -22,7 +22,7 @@
   ]
   const dates = { placed: 'Date placed', assessed: 'Date assessed' }
   const groups = { area: 'Ward or area', facility: 'Facility', surface: 'Surface', type: 'Cleaning type', ...dates }
-  const labels = { mark: 'Mark surfaces', check: 'Check results', reports: 'Reports' }
+  const labels = { mark: 'Mark surfaces', check: 'Check results', reports: 'Reports', atp: 'Record ATP', 'atp-reports': 'ATP reports' }
   const icons = {
     mark: '<path d="M4 12h8m-4-4v8m6-9h6m-3-3v6m-3 7h6m-3-3v6"/>',
     check: '<rect x="5" y="4" width="14" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
@@ -66,7 +66,7 @@
   }
   const assessedDay = entry => entry.outcome ? entry.assessedOn ?? dateKey(entry.checkedAt) : ''
   const dayText = day => calendarLabel.format(new Date(`${day}T12:00:00`))
-  const emptyWorkspace = () => ({ version: 6, entries: [], locations: [], surfaces: [], photoTrash: [] })
+  const emptyWorkspace = () => ({ version: 6, entries: [], atpEntries: [], locations: [], surfaces: [], photoTrash: [] })
   const photoKeys = entry => Object.values(entry.photos ?? {})
 
   function savedLocations(values, keepRooms = true) {
@@ -94,7 +94,13 @@
       || (entry.outcome && (!Object.hasOwn(outcomes, entry.outcome) || !Number.isFinite(Date.parse(entry.checkedAt)))))) {
       throw Error('Unsupported workspace')
     }
-    const workspace = data.version === 1 ? { ...emptyWorkspace(), version: 1, entries: data.entries } : data
+    const atpEntries = data.atpEntries ?? []
+    if (!Array.isArray(atpEntries) || atpEntries.some(entry => !CleaningAtp.validReading(entry, validDay))) {
+      throw Error('Unsupported ATP workspace')
+    }
+    const workspace = data.version === 1
+      ? { ...emptyWorkspace(), version: 1, entries: data.entries, atpEntries }
+      : { ...data, atpEntries }
     if (!Array.isArray(workspace.locations) || workspace.locations.some(location =>
       typeof location?.facility !== 'string' || typeof location?.area !== 'string'
       || (location.room !== undefined && typeof location.room !== 'string'))
@@ -225,6 +231,12 @@
   const option = (value, label, current) => `<option value="${html(value)}"${value === current ? ' selected' : ''}>${html(label)}</option>`
   const options = (values, current) => values.map(value => option(value, value, current)).join('')
   const areaName = entry => entry.area + ' · ' + entry.facility
+  const atp = CleaningAtp.connect({
+    main, workspace, change, render, notify, heading, html, option, options, key, distinct,
+    savedLocations, customSurfaces, presets, cleaningTypes, makeId, today, validDay,
+    isExample: () => Boolean(example),
+    blocked: () => storageError && !example,
+  })
 
   function heading(title, description, action = '') {
     return `<header class="page-heading"><div>
@@ -508,9 +520,15 @@
   function render() {
     const focused = main.contains(document.activeElement) ? document.activeElement.id : ''
     const current = view()
-    document.title = `${labels[current]} · Fluorescent Marker Audit`
+    const method = current.startsWith('atp') ? 'atp' : 'marker'
+    document.title = `${labels[current]} · Environmental Cleaning Audit`
     main.innerHTML = (storageError && !example ? '<p class="alert" role="alert">This browser could not read the saved workspace. Live entry is paused.</p>' : '')
-      + { mark: markView, check: checkView, reports: reportView }[current]()
+      + { mark: markView, check: checkView, reports: reportView, atp: atp.logView, 'atp-reports': atp.reportView }[current]()
+    for (const link of document.querySelectorAll('[data-method]')) {
+      if (link.dataset.method === method) link.setAttribute('aria-current', 'true')
+      else link.removeAttribute('aria-current')
+    }
+    for (const nav of document.querySelectorAll('[data-audit-nav]')) nav.hidden = nav.dataset.auditNav !== method
     for (const link of document.querySelectorAll('[data-view]')) {
       if (link.dataset.view === current) link.setAttribute('aria-current', 'page')
       else link.removeAttribute('aria-current')
@@ -973,9 +991,11 @@
     switch (action) {
       case 'example': {
         const records = example ? null : exampleData()
+        const readings = records ? atp.exampleReadings() : []
         examplePhotos.clear()
-        example = records ? { ...emptyWorkspace(), entries: records, locations: savedLocations(records) } : null
+        example = records ? { ...emptyWorkspace(), entries: records, atpEntries: readings, locations: savedLocations([...records, ...readings]) } : null
         resetSelections()
+        atp.resetSelections()
         render()
         break
       }

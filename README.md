@@ -46,13 +46,17 @@ Live observations and settings are stored in the current browser profile for the
 
 Each browser profile has its own dataset. Export reports you need to keep before clearing site data or changing browsers or hosting URLs. Excel exports cannot be imported as source observations. Review intended report audiences and overlapping filters before sharing results, since small-group suppression cannot remove what readers may infer from other reports or outside knowledge.
 
-In either app, **Reports → Reset audit data** clears all audit results for that app in the current browser after confirmation. Reuse your Hand Hygiene facility presets, roles, and reporting settings, or the Marker Audit facility, ward, and surface choices, for your next audit.
+In Hand Hygiene and in Fluorescent markers mode, **Reports → Reset audit data** clears that audit's results in the current browser after confirmation. In ATP testing mode, **Reports → Reset ATP readings** clears ATP results. Reuse your facility and other saved choices for the next audit.
 
 In Hand Hygiene, use **Add facility** in **Live audit** to save and switch to a facility during the round. In **Settings → Facilities and locations**, add or edit a facility’s wards or remove it from the picker. In **Observation lists**, use **Use defaults** for an individual list and choose **Save lists** to apply it. Previously recorded locations and labels are available in reports.
 
-## Fluorescent Marker Audit
+## Environmental Cleaning Audit
 
-Open [Fluorescent Marker Audit](fluorescent-marker-audit.html) from the home page. In **Mark surfaces**, use **Add facility** to save a facility and its wards in advance. Choose or type the facility. If it has saved wards, use the **Ward or area** dropdown or choose **Add a ward or area** to type a new one. Enter an optional room or zone and select the surfaces you marked. Use **Manage custom surfaces** to remove a surface choice. Save one placement per marked spot.
+Open [Environmental Cleaning Audit](fluorescent-marker-audit.html) from the home page and choose **Fluorescent markers** or **ATP testing**. Both modes use the saved locations and surface names in this browser.
+
+### Fluorescent markers
+
+In **Mark surfaces**, use **Add facility** to save a facility and its wards in advance. Choose or type the facility. If it has saved wards, use the **Ward or area** dropdown or choose **Add a ward or area** to type a new one. Enter an optional room or zone and select the surfaces you marked. Use **Manage custom surfaces** to remove a surface choice. Save one placement per marked spot.
 
 In **Mark surfaces → Manage saved locations**, remove a facility, ward, room, or all location suggestions. **Manage custom surfaces** also lets you clear all custom surface choices. Report groups still use the locations and surfaces recorded on each placement.
 
@@ -63,3 +67,9 @@ After selecting surfaces, use **Add before photos** to capture or choose an imag
 **Reports → Photo report** shows side-by-side images and results for photographed placements within the current facility, ward, and date filters. **Download HTML** saves a self-contained report with the photos embedded. **Print / Save PDF** opens the print dialog. Export the report before clearing browser data or resetting the audit when you need to retain it.
 
 The audit is saved in the current browser. **Try example data** opens a practice workspace. The report measures marker removal on checked spots. [CDC environmental cleaning monitoring guidance](https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html)
+
+### ATP testing
+
+In **Record ATP**, save one post-cleaning reading in relative light units (RLU) per surface. Add a pre-cleaning reading if your protocol calls for paired testing. Enter the highest passing RLU for the meter, surface, and facility protocol if you want the app to score the reading. Each record retains the cutoff used. Leave the cutoff blank to record a reading without a score.
+
+In **Reports**, filter by facility, ward, and test date and group by location, surface, cleaning type, or date. **Within cutoff %** uses only tests that have a cutoff. Open **Individual readings** to review or edit the numeric values and export them to Excel. The separate **Export Excel** and **Email results** actions use the grouped summary. ATP readings indicate residual organic material. [CDC environmental cleaning monitoring guidance](https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html)

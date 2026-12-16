@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f6f2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Fluorescent Marker Audit</title>
-  <link rel="stylesheet" href="./marker-audit.css?v=7">
+  <title>Environmental Cleaning Audit</title>
+  <link rel="stylesheet" href="./marker-audit.css?v=8">
   <link rel="stylesheet" href="./email-report.css?v=1">
   <link rel="stylesheet" href="./marker-photos.css?v=3">
   <script defer src="./vendor/jszip.min.js"></script>
@@ -14,7 +14,8 @@
   <script defer src="./email-report.js?v=1"></script>
   <script defer src="./audit-reset.js?v=1"></script>
   <script defer src="./marker-photos.js?v=3"></script>
-  <script defer src="./marker-audit.js?v=11"></script>
+  <script defer src="./cleaning-atp.js?v=1"></script>
+  <script defer src="./marker-audit.js?v=12"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -28,12 +29,20 @@
         <span class="wordmark-icon" aria-hidden="true">
           <svg viewBox="0 0 40 40" fill="none"><path d="M20 7l2.9 9.1L32 19l-9.1 2.9L20 31l-2.9-9.1L8 19l9.1-2.9L20 7Z" fill="currentColor"/><path d="M31 6v8m-4-4h8M10 26v7m-3.5-3.5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         </span>
-        <span>Fluorescent<br> Marker Audit</span>
+        <span>Environmental<br> Cleaning Audit</span>
       </div>
-      <nav class="app-nav" aria-label="Audit workspace">
+      <nav class="method-nav" aria-label="Audit method">
+        <a href="#mark" data-method="marker">Fluorescent markers</a>
+        <a href="#atp" data-method="atp">ATP testing</a>
+      </nav>
+      <nav class="app-nav" aria-label="Fluorescent marker workspace" data-audit-nav="marker">
         <a href="#mark" data-view="mark"><span aria-hidden="true" data-icon="mark"></span>Mark surfaces</a>
         <a href="#check" data-view="check"><span aria-hidden="true" data-icon="check"></span>Check results <span class="nav-count" id="pending-count" hidden></span></a>
         <a href="#reports" data-view="reports"><span aria-hidden="true" data-icon="report"></span>Reports</a>
+      </nav>
+      <nav class="app-nav atp-nav" aria-label="ATP workspace" data-audit-nav="atp" hidden>
+        <a href="#atp" data-view="atp"><span aria-hidden="true" data-icon="check"></span>Record ATP</a>
+        <a href="#atp-reports" data-view="atp-reports"><span aria-hidden="true" data-icon="report"></span>Reports</a>
       </nav>
       <div class="sidebar-foot">
         <button type="button" class="example-button" data-action="example" id="example"></button>
@@ -112,6 +121,6 @@
     </div>
   </dialog>
   <div class="toast" role="status" aria-live="polite" id="toast"></div>
-  <noscript><p class="noscript">Enable JavaScript to use Fluorescent Marker Audit.</p></noscript>
+  <noscript><p class="noscript">Enable JavaScript to use Environmental Cleaning Audit.</p></noscript>
 </body>
 </html>

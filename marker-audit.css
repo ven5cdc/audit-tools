@@ -35,9 +35,13 @@ svg { width: 19px; height: 19px; flex: none; }
 .all-tools { display: inline-flex; align-items: center; align-self: start; gap: 8px; padding: 7px 9px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 650; }
 .all-tools:hover { background: var(--mint); }
 .all-tools svg { width: 15px; height: 15px; }
-.wordmark { display: flex; align-items: center; gap: 10px; margin: 27px 3px 32px; font-size: 18px; font-weight: 760; line-height: 1.13; letter-spacing: -.025em; }
+.wordmark { display: flex; align-items: center; gap: 10px; margin: 27px 3px 20px; font-size: 18px; font-weight: 760; line-height: 1.13; letter-spacing: -.025em; }
 .wordmark-icon { width: 43px; height: 43px; flex: none; display: grid; place-items: center; border-radius: 13px; background: #234f41; color: #e1f4be; }
 .wordmark-icon svg { width: 34px; height: 34px; }
+.method-nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin-bottom: 12px; padding: 3px; border: 1px solid #cfe3d4; border-radius: 11px; background: #e4ebe3; }
+.method-nav a { display: grid; place-items: center; min-height: 44px; padding: 5px 8px; border-radius: 8px; color: var(--green-dark); font-size: 13px; text-align: center; font-weight: 700; text-decoration: none; }
+.method-nav a:hover, .method-nav a[aria-current] { background: var(--paper); }
+.method-nav a[aria-current] { box-shadow: 0 1px 3px #19362619; }
 .app-nav { display: grid; gap: 5px; }
 .app-nav a { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 8px 10px; border: 1px solid transparent; border-radius: 10px; color: #394d43; text-decoration: none; font-size: 14px; font-weight: 660; }
 .app-nav a > span:first-child { display: inline-flex; }
@@ -178,6 +182,20 @@ dialog p { margin-top: 7px; color: var(--muted); overflow-wrap: anywhere; }
 .toast { position: fixed; z-index: 4; right: 14px; bottom: 14px; max-width: min(410px, calc(100vw - 28px)); padding: 10px 13px; border-radius: 9px; background: #1b392e; color: #fff; font-size: 13px; box-shadow: 0 3px 14px #102c2540; pointer-events: none; }
 .toast:empty { display: none; }
 .noscript { margin: 14px; }
+.atp-form h2 { overflow-wrap: anywhere; }
+.atp-form .atp-section { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line); }
+.atp-form small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.atp-form .placement-footer { flex-wrap: wrap; }
+.atp-form .placement-footer > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.recent .atp-reading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.atp-reading > div { display: grid; min-width: 0; }
+.atp-reading .subtle-action { min-height: 44px; }
+.atp-report-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.atp-report-filters .report-date-help { margin: 0; }
+.atp-readings summary { cursor: pointer; }
+.atp-readings .button { margin: 0 16px 14px; }
+.atp-readings table th:last-child { min-width: 66px; }
+.atp-readings table th, .atp-readings table td { overflow-wrap: anywhere; }
 
 @media (max-width: 1080px) {
   .app-shell { grid-template-columns: 204px minmax(0, 1fr); }
@@ -198,7 +216,9 @@ dialog p { margin-top: 7px; color: var(--muted); overflow-wrap: anywhere; }
   .wordmark br { display: none; }
   .wordmark-icon { width: 33px; height: 33px; border-radius: 9px; }
   .wordmark-icon svg { width: 27px; height: 27px; }
-  .app-nav { grid-row: 3; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  .method-nav { grid-row: 3; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1px; }
+  .app-nav { grid-row: 4; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  .atp-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-nav a { min-height: 44px; justify-content: center; gap: 4px; padding: 5px 3px; font-size: 12px; white-space: nowrap; }
   .app-nav svg { width: 15px; height: 15px; }
   .nav-count { margin-left: 0; min-width: 17px; padding: 1px 4px; font-size: 10px; }
