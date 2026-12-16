@@ -4,6 +4,8 @@ Rounds Audit is a browser-based observation tool for hand hygiene and transmissi
 
 The home page also links to [EPA Disinfectant Lookup](disinfectant-lookup.html). Enter an EPA Reg. No. or scan a close-up photo of that part of the label. Compare the suggested number with the bottle before looking it up. Results link to current EPA lists and label records and show the wet contact time for each claim when EPA provides one. Follow the label and facility policy.
 
+Select a pathogen tile to see the matching EPA row and contact time. List Q opens emerging virus eligibility and the relevant label directions. After lookup, choose **Add to facility report** and record the product name on the bottle and the areas where staff use it. Open **Facility report** to review and edit entries, export to Excel, or print and save a PDF. Facility entries are saved in the current browser.
+
 ## Publish on GitHub Pages
 
 1. Create a GitHub repository for the app. Put the contents of this folder at the repository root, including the `vendor` folder and the empty `.nojekyll` file.

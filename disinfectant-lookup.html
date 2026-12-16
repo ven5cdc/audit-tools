@@ -7,9 +7,12 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>EPA Disinfectant Lookup | Infection Prevention Tools</title>
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./disinfectant-lookup.css">
+  <link rel="stylesheet" href="./disinfectant-lookup.css?v=2">
+  <script defer src="./vendor/jszip.min.js"></script>
+  <script defer src="./xlsx.js?v=6"></script>
   <script defer src="./disinfectant-data.js"></script>
-  <script defer src="./disinfectant-lookup.js"></script>
+  <script defer src="./disinfectant-report.js?v=2"></script>
+  <script defer src="./disinfectant-lookup.js?v=2"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to lookup</a>
@@ -31,7 +34,9 @@
     <div class="disinfectant-views" aria-label="Lookup views" role="group">
       <button class="button" type="button" aria-pressed="true" aria-controls="lookup-view">Find a product</button>
       <button class="button" type="button" aria-pressed="false" aria-controls="browse-view">Browse EPA lists</button>
+      <button class="button" type="button" aria-pressed="false" aria-controls="facility-report-view">Facility report</button>
     </div>
+    <p id="facility-report-status" class="disinfectant-status" role="status"></p>
 
     <section id="lookup-view" aria-label="Find a product">
       <form id="registration-form" class="disinfectant-panel" novalidate>
@@ -65,6 +70,26 @@
       </form>
       <p id="lookup-status" class="disinfectant-status" role="status"></p>
       <div id="lookup-results"></div>
+    </section>
+
+    <section id="facility-report-view" aria-labelledby="facility-report-title" hidden>
+      <div class="disinfectant-panel">
+        <h2 id="facility-report-title">Facility disinfectant report</h2>
+        <p class="disinfectant-help">Product names and area notes are saved in this browser.</p>
+        <div class="facility-report-actions">
+          <div class="disinfectant-filters">
+            <div>
+              <label for="report-facility">Facility</label>
+              <select id="report-facility" disabled></select>
+            </div>
+          </div>
+          <div class="scan-actions">
+            <button class="button secondary" type="button" id="print-facility-report" disabled>Print / Save PDF</button>
+            <button class="button primary" type="button" id="export-facility-report" disabled>Export Excel</button>
+          </div>
+        </div>
+      </div>
+      <div id="facility-report-content"></div>
     </section>
 
     <section id="browse-view" aria-label="Browse EPA lists" hidden>
@@ -101,5 +126,39 @@
       <p id="data-date" class="disinfectant-help"></p>
     </aside>
   </main>
+  <dialog class="lookup-dialog" id="pathogen-dialog" aria-labelledby="pathogen-dialog-title">
+    <header class="lookup-dialog-heading">
+      <h2 id="pathogen-dialog-title"></h2>
+      <button class="button" type="button" id="close-pathogen-dialog" autofocus>Close</button>
+    </header>
+    <div id="pathogen-details"></div>
+  </dialog>
+  <dialog class="lookup-dialog" id="facility-product-dialog" aria-labelledby="facility-product-title">
+    <form id="facility-product-form">
+      <h2 id="facility-product-title">Add to facility report</h2>
+      <p id="facility-product-registration" class="disinfectant-help"></p>
+      <div class="disinfectant-filters facility-editor">
+        <div>
+          <label for="facility-product-facility">Facility</label>
+          <input id="facility-product-facility" name="facility" list="report-facility-choices" maxlength="100" required autofocus>
+          <datalist id="report-facility-choices"></datalist>
+        </div>
+        <div>
+          <label for="facility-product-name">Product name on bottle</label>
+          <input id="facility-product-name" name="product" maxlength="160" required>
+        </div>
+        <div class="facility-notes">
+          <label for="facility-product-notes">Areas in use and notes</label>
+          <textarea id="facility-product-notes" name="notes" rows="4" maxlength="4000" placeholder="e.g. ICU carts, ED bays, shared equipment room"></textarea>
+        </div>
+      </div>
+      <p class="disinfectant-error" id="facility-product-error" role="alert"></p>
+      <div class="scan-actions">
+        <button class="button" type="button" id="cancel-facility-product">Cancel</button>
+        <button class="button danger" type="button" id="remove-facility-product" hidden>Remove product</button>
+        <button class="button primary" type="submit" id="save-facility-product">Save to report</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

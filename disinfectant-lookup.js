@@ -74,15 +74,15 @@ function detail(label, value) {
   return row
 }
 
-function productCard(product, list) {
+function productCard(product, list, selectedTimes = product.times) {
   const card = element('article', '', 'disinfectant-product')
   card.append(element('div', 'List ' + list.id + ' · ' + list.name, 'disinfectant-claim'), element('h3', product.name))
 
   const times = element('div', '', 'contact-times')
   const timeValues = element('dl')
-  timeValues.append(...product.times.map(time => detail(time.name, contactTime(time.value))))
+  timeValues.append(...selectedTimes.map(time => detail(time.name, contactTime(time.value))))
   times.append(element('h4', 'Wet contact time · EPA table'), timeValues)
-  if (product.times.some(time => /laundry|nonporous/i.test(time.value))) {
+  if (selectedTimes.some(time => /laundry|nonporous/i.test(time.value))) {
     times.append(element('p', 'EPA lists these values in minutes unless shown otherwise.', 'disinfectant-help'))
   }
   card.append(times)
@@ -109,12 +109,29 @@ function productCard(product, list) {
     details.append(detail('EPA tier eligibility', tiers.join(' / ')))
   }
   card.append(details)
-  if (list.id === 'Q') card.append(element('p', listNotes.Q, 'disinfectant-help'))
+  if (list.id === 'Q' || selectedTimes !== product.times) card.append(element('p', listNotes[list.id], 'disinfectant-help'))
 
   const links = element('div', '', 'product-links')
   links.append(link('EPA label records ↗', labelUrl(product.registration)), link('Current EPA List ' + list.id + ' ↗', list.source))
   card.append(links)
   return card
+}
+
+function claimsByPathogen(matches) {
+  const pathogens = new Map()
+  const emerging = []
+  for (const { list, product } of matches) {
+    if (list.id === 'Q') {
+      emerging.push({ list, product, times: product.times })
+      continue
+    }
+    for (const time of product.times) {
+      if (product.times.length > 1 && contactTime(time.value) === 'No time listed') continue
+      if (!pathogens.has(time.name)) pathogens.set(time.name, { name: time.name, rows: [] })
+      pathogens.get(time.name).rows.push({ list, product, times: [time] })
+    }
+  }
+  return { pathogens: [...pathogens.values()], emerging }
 }
 
 function startDisinfectantLookup() {
@@ -131,16 +148,9 @@ function startDisinfectantLookup() {
   const browseResults = byId('browse-results')
   const showMore = byId('show-more')
   const data = window.epaDisinfectants
-  if (!data?.lists?.length) {
-    lookupStatus.textContent = 'The EPA table snapshot could not load. Use the live EPA directory below.'
-    form.querySelector('button[type="submit"]').disabled = true
-    document.querySelector('[aria-controls="browse-view"]').disabled = true
-    byId('scan-toggle').disabled = true
-    return
-  }
-
+  const lists = data?.lists ?? []
   const byRegistration = new Map()
-  for (const list of data.lists) {
+  for (const list of lists) {
     const option = element('option', 'List ' + list.id + ' · ' + list.name)
     option.value = list.id
     listSelect.append(option)
@@ -149,8 +159,56 @@ function startDisinfectantLookup() {
       byRegistration.get(product.registration).push({ list, product })
     }
   }
-  const checked = new Date(data.checked + 'T12:00:00').toLocaleDateString('en-US', { dateStyle: 'long' })
-  byId('data-date').textContent = 'EPA tables checked ' + checked + '. Open the current EPA lists to verify updates.'
+  const checked = data?.checked ? new Date(data.checked + 'T12:00:00').toLocaleDateString('en-US', { dateStyle: 'long' }) : ''
+  if (checked) byId('data-date').textContent = 'EPA tables checked ' + checked + '. Open the current EPA lists to verify updates.'
+  const getClaims = primary => claimsByPathogen(byRegistration.get(primary) ?? [])
+  const pathogenDialog = byId('pathogen-dialog')
+  let pathogenTrigger
+  byId('close-pathogen-dialog').addEventListener('click', () => pathogenDialog.close())
+  pathogenDialog.addEventListener('close', () => pathogenTrigger?.focus({ preventScroll: true }))
+
+  const facilityReport = DisinfectantReport.connect({
+    byId, element, link, labelUrl, normalizeRegistration, getClaims, snapshotDate: checked,
+    openLookup(registration) {
+      showView('lookup-view')
+      registrationInput.value = registration
+      if (lists.length) form.requestSubmit()
+      lookupResults.scrollIntoView({ block: 'start' })
+    },
+  })
+
+  function showPathogen(trigger, title, rows) {
+    pathogenTrigger = trigger
+    byId('pathogen-dialog-title').textContent = title
+    byId('pathogen-details').replaceChildren(...rows.map(({ product, list, times }) => productCard(product, list, times)))
+    pathogenDialog.showModal()
+  }
+
+  function pathogenTiles({ pathogens, emerging }) {
+    const section = element('section', '', 'pathogen-section')
+    if (pathogens.length) {
+      section.append(element('h3', 'Pathogens'))
+      const grid = element('div', '', 'pathogen-tiles')
+      for (const { name, rows } of pathogens) {
+        const tile = element('button', '', 'pathogen-tile')
+        tile.type = 'button'
+        tile.setAttribute('aria-haspopup', 'dialog')
+        const sources = [...new Set(rows.map(({ list }) => 'List ' + list.id))]
+        tile.append(element('strong', name), element('span', sources.join(' · '), 'disinfectant-claim'))
+        tile.addEventListener('click', () => showPathogen(tile, name, rows))
+        grid.append(tile)
+      }
+      section.append(grid)
+    }
+    if (emerging.length) {
+      const button = element('button', 'Check emerging virus eligibility · List Q', 'button')
+      button.type = 'button'
+      button.setAttribute('aria-haspopup', 'dialog')
+      button.addEventListener('click', () => showPathogen(button, 'Emerging virus eligibility', emerging))
+      section.append(button)
+    }
+    return section
+  }
 
   function clearLookup() {
     registrationInput.removeAttribute('aria-invalid')
@@ -171,32 +229,37 @@ function startDisinfectantLookup() {
       return
     }
     registrationInput.value = registration.full
-    const matches = byRegistration.get(registration.primary) || []
-    const lists = new Set(matches.map(match => match.list.id))
+    const matches = byRegistration.get(registration.primary) ?? []
+    const claims = getClaims(registration.primary)
+    const count = claims.pathogens.length
     lookupStatus.textContent = matches.length
-      ? 'Found on ' + lists.size + ' EPA ' + (lists.size === 1 ? 'list' : 'lists') + ' in this snapshot.'
+      ? count + (count === 1 ? ' pathogen match' : ' pathogen matches') + ' in this EPA snapshot.'
       : 'No match for ' + registration.full + ' in the EPA lists in this snapshot.'
 
     const summary = element('section', '', 'disinfectant-summary')
-    summary.append(element('h2', 'EPA Reg. No. ' + registration.full))
+    const productName = (matches.find(({ list }) => list.id === 'N') ?? matches[0])?.product.name
+    summary.append(element('h2', productName || 'EPA Reg. No. ' + registration.full))
+    if (productName) summary.append(element('p', 'EPA Reg. No. ' + registration.full, 'disinfectant-help'))
     if (registration.distributor) {
       summary.append(element('p', 'Distributor product. Results use primary registration ' + registration.primary + '. Check the directions on the bottle you have.'))
     }
     if (!matches.length) {
       summary.append(element('p', 'A product may have other label claims or appear on a newer EPA list. Verify its label and the live EPA list before deciding whether to use it.'))
     }
-    const sourceLinks = element('div', '', 'product-links')
-    sourceLinks.append(link('Primary registration label records ↗', labelUrl(registration.primary)))
+    const sourceLinks = element('div', '', 'facility-card-actions')
+    const add = element('button', 'Add to facility report', 'button primary')
+    add.type = 'button'
+    add.setAttribute('aria-haspopup', 'dialog')
+    add.addEventListener('click', () => facilityReport.open(registration, productName || '', add))
+    sourceLinks.append(add, link('Primary registration label records ↗', labelUrl(registration.primary)))
     summary.append(sourceLinks)
     lookupResults.append(summary)
-    const grid = element('div', '', 'disinfectant-grid')
-    grid.append(...matches.map(({ product, list }) => productCard(product, list)))
-    if (matches.length) lookupResults.append(grid)
+    if (matches.length) lookupResults.append(pathogenTiles(claims))
   })
 
   let browseLimit = browsePageSize
   function browse() {
-    const list = data.lists.find(entry => entry.id === listSelect.value)
+    const list = lists.find(entry => entry.id === listSelect.value)
     const query = normalizeDashes(listFilter.value.trim()).toLowerCase()
     const exact = normalizeRegistration(query)
     const products = list.products.filter(product => {
@@ -230,15 +293,25 @@ function startDisinfectantLookup() {
   })
 
   const views = Array.from(document.querySelectorAll('.disinfectant-views button'))
-  views.forEach(button => button.addEventListener('click', () => {
+  function showView(id) {
     for (const view of views) {
-      const active = button === view
+      const section = view.getAttribute('aria-controls')
+      const active = section === id
       view.setAttribute('aria-pressed', String(active))
-      byId(view.getAttribute('aria-controls')).hidden = !active
+      byId(section).hidden = !active
     }
-    if (button.getAttribute('aria-controls') === 'browse-view') browse()
-  }))
+    if (id === 'browse-view' && lists.length) browse()
+    if (id === 'facility-report-view') facilityReport.render()
+  }
+  views.forEach(button => button.addEventListener('click', () => showView(button.getAttribute('aria-controls'))))
 
+  if (!lists.length) {
+    lookupStatus.textContent = 'The EPA table snapshot could not load. Use the live EPA directory below.'
+    form.querySelector('button[type="submit"]').disabled = true
+    document.querySelector('[aria-controls="browse-view"]').disabled = true
+    byId('scan-toggle').disabled = true
+    return
+  }
   setupPhotoScan(byId, registrationInput, clearLookup)
 }
 
