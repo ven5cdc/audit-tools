@@ -134,6 +134,26 @@ function claimsByPathogen(matches) {
   return { pathogens: [...pathogens.values()], emerging }
 }
 
+function previewContactTime(rows) {
+  const times = rows.flatMap(({ times }) => times.map(({ value }) => {
+    const raw = String(value ?? '').trim()
+    const statedSeconds = /^(\d+) seconds?(?: \(\d*\.?\d+ minutes?\))?$/.exec(raw)
+    const minutes = /^(\d*\.?\d+) \((?:\d+ minutes?(?: & \d+ seconds?)?|\d+ seconds?)\)$/.exec(raw)
+    const text = statedSeconds ? statedSeconds[1] + ' sec' : contactTime(minutes?.[1] ?? raw)
+    const duration = /^(\d*\.?\d+) (min|sec)$/.exec(text)
+    const seconds = duration ? Number(duration[1]) * (duration[2] === 'min' ? 60 : 1) : Infinity
+    return { text, seconds }
+  }))
+  const distinct = new Set(times.map(time => time.seconds))
+  if (distinct.size > 1 || times.some(({ text }) => /laundry|nonporous/i.test(text))) {
+    return { label: 'Varies by use', seconds: Infinity }
+  }
+  const time = times[0]
+  return Number.isFinite(time?.seconds)
+    ? { label: time.text + ' wet time', seconds: time.seconds }
+    : { label: 'See label for time', seconds: Infinity }
+}
+
 function startDisinfectantLookup() {
   const byId = id => document.getElementById(id)
   const form = byId('registration-form')
@@ -189,12 +209,18 @@ function startDisinfectantLookup() {
     if (pathogens.length) {
       section.append(element('h3', 'Pathogens'))
       const grid = element('div', '', 'pathogen-tiles')
-      for (const { name, rows } of pathogens) {
+      const sorted = pathogens.map(pathogen => ({ ...pathogen, preview: previewContactTime(pathogen.rows) }))
+        .sort((a, b) => a.preview.seconds - b.preview.seconds || a.name.localeCompare(b.name))
+      for (const { name, rows, preview } of sorted) {
         const tile = element('button', '', 'pathogen-tile')
         tile.type = 'button'
         tile.setAttribute('aria-haspopup', 'dialog')
         const sources = [...new Set(rows.map(({ list }) => 'List ' + list.id))]
-        tile.append(element('strong', name), element('span', sources.join(' · '), 'disinfectant-claim'))
+        tile.append(
+          element('strong', name),
+          element('span', preview.label, 'pathogen-time'),
+          element('span', sources.join(' · '), 'disinfectant-claim'),
+        )
         tile.addEventListener('click', () => showPathogen(tile, name, rows))
         grid.append(tile)
       }
