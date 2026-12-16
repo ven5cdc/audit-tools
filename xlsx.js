@@ -82,24 +82,22 @@
     return zip.generateAsync({ type: 'blob', mimeType: mime, compression: 'DEFLATE' })
   }
 
-  function workbook(rows, filters, minimum, demo) {
+  function workbook(rows, filters, demo) {
     const { dimensions, metrics } = RoundsModel
     return table({
       notes: [
         `Rounds Audit | ${metrics[filters.metric]}${demo ? ' | EXAMPLE DATA' : ''}`,
         `Facility: ${filters.facilityLabel || 'All facilities'}  |  Ward or area: ${filters.locationLabel || 'All wards and areas'}`,
-        `Minimum: ${minimum} people with assessed opportunities at one location in a round per group.`,
-        'People shown is the largest verified headcount from one location in a round. Rate = successful actions ÷ assessed opportunities.',
+        'The verified headcount is the largest verified count from one location in a round. A blank cell means there is no verified count for the group.',
+        'Rate = successful actions ÷ assessed opportunities.',
         ['moment', 'precaution'].includes(filters.group)
           ? 'An opportunity can appear in multiple rows. Do not sum those rows.'
           : 'Use these results for group-level quality improvement.',
         `Dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
       ],
-      headers: [dimensions[filters.group], 'People (minimum)', 'Assessed opportunities', filters.metric === 'hygiene' ? 'Performed' : 'Met', 'Rate', 'Status'],
-      rows: rows.map(entry => entry.hidden
-        ? [entry.name, null, null, null, null, entry.status]
-        : [entry.name, entry.people, entry.total, entry.met, entry.rate, 'Reportable']),
-      widths: [43, 20, 24, 14, 14, 20],
+      headers: [dimensions[filters.group], 'Verified headcount', 'Assessed opportunities', filters.metric === 'hygiene' ? 'Performed' : 'Met', 'Rate'],
+      rows: rows.map(entry => [entry.name, entry.people, entry.total, entry.met, entry.rate]),
+      widths: [43, 22, 24, 14, 14],
       percentColumn: 4,
     })
   }

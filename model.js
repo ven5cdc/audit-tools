@@ -100,7 +100,6 @@
       'Laboratory or phlebotomy staff', 'Imaging staff', 'Dialysis technician', 'Patient transport', 'Student or trainee',
     ],
     checks: ['PPE on before entry', 'Correct PPE in use', 'PPE removed as required', 'Room or door setup', 'Patient transport', 'Other posted step'],
-    minimum: 5,
   }
 
   function key() {
@@ -156,10 +155,10 @@
     }
     if (data.version !== 1 || !Array.isArray(data.settings.areas)) throw new Error('Unsupported workspace version')
 
-    const { areas, roles, otherRoles, checks, minimum } = settings
+    const { areas, roles, otherRoles, checks } = settings
     return {
       version: 5,
-      settings: { roles, otherRoles, checks, minimum, facilities: [{ ...defaults.facilities[0], areas }] },
+      settings: { roles, otherRoles, checks, facilities: [{ ...defaults.facilities[0], areas }] },
       round: { id: data.round.id, facilityId: defaultFacilityId, area: data.round.area },
       observations: data.observations.map(record => ({ ...record, facilityId: defaultFacilityId })),
       headcounts: [],
@@ -201,7 +200,7 @@
         distinct = Math.max(distinct, people)
       }
     }
-    return distinct
+    return distinct || null
   }
 
   function groupValues(record, dimension) {
@@ -215,7 +214,7 @@
   }
 
   function report(observations, filters, settings, headcounts = []) {
-    const { minimum, facilities } = settings
+    const { facilities } = settings
     const facilityNames = new Map(facilities.map(({ id, name }) => [id, name]))
     const totals = assessedScopes(observations)
     const confirmed = new Map(headcounts.map(item => [headcountKey(item), item.people]))
@@ -240,7 +239,6 @@
     }
     const rows = [...groups.values()].map(({ name, records }) => {
       const people = evidence(records, totals, confirmed)
-      if (people < minimum) return { name, hidden: true, status: people ? 'Below minimum' : 'Headcount needed' }
       const met = records.filter(record => record.outcome !== 'missed').length
       return { name, people, total: records.length, met, rate: met / records.length }
     })

@@ -22,7 +22,7 @@ Photo recognition uses a same-origin [Tesseract.js 6.0.1](https://github.com/nap
 
 ## Run a round
 
-1. In **Settings**, add or edit a facility profile and choose its care setting. Tap relevant location suggestions, add all suggestions, or enter the facility’s own ward or area names one per line. Choose **Other or custom** to name a setting yourself. Review staff roles, posted precaution checks, and the reporting minimum.
+1. In **Settings**, add or edit a facility profile and choose its care setting. Tap relevant location suggestions, add all suggestions, or enter the facility’s own ward or area names one per line. Choose **Other or custom** to name a setting yourself. Review staff roles and posted precaution checks.
 2. In **Live audit**, select **Ward or area** above the role buttons to switch to a saved location during the round. Open **Location options** to change facilities or add a location. The selected staff role stays active as you move. If the location is blank, the first outcome tap opens the location picker and saves the observation after you confirm.
 3. For **Hand hygiene**, select every moment that applies to a single observed opportunity, then choose **Hand rub**, **Soap & water**, or **Missed**. When moments coincide, one action is counted overall and is represented in each applicable moment row. Record opportunities only when the outcome can be observed.
 4. For **Precautions**, select the posted type or types and the requirement you observed. Choose **Met**, **Missed**, or **Unable to assess**. The type and requirement stay selected for that role at the current location so repeated checks take one tap. Score checks against your facility’s policy.
@@ -36,17 +36,17 @@ Care setting choices draw on [CMS provider categories](https://www.cms.gov/train
 
 ## Report and export
 
-Choose a measure and group the table by ward or area, facility, role, hand hygiene moment, precaution type, or precaution check. Filter by facility, ward or area, and observation date. Reports keep identical ward names at different facilities separate. **Export Excel** downloads the current table as a filterable `.xlsx` file with its filter choices and reporting minimum.
+Choose a measure and group the table by ward or area, facility, role, hand hygiene moment, precaution type, or precaution check. Filter by facility, ward or area, and observation date. Reports keep identical ward names at different facilities separate. **Export Excel** downloads the current table as a filterable `.xlsx` file with its filter choices.
 
 In either audit app, **Reports → Email results** previews the filtered results and opens a draft in your email app. **Copy report** copies the full text for pasting into another email app or for sharing longer reports.
 
-The default reporting minimum is five distinct people at one location in a round. Use **Confirm headcounts** to enter the distinct people with assessed opportunities for each audited location. Enter separate hand hygiene and precaution counts. You can also enter counts by role. Leave uncertain counts blank. A tally applies when the report group contains all the assessments it covers. Reports show the largest verified headcount for groups spanning multiple locations to avoid counting the same person twice. **Unable to assess** entries are excluded from the headcount and rate. Groups that lack evidence for the minimum omit counts and rates in the table and workbook. Rows grouped by hand hygiene moment or precaution type may overlap.
+Every group with assessed opportunities shows its results. Use **Record headcounts** if you know how many distinct people were assessed at a location. You can enter separate counts for hand hygiene and precautions and add counts by role. A tally applies when the report group includes every assessed opportunity it covers. Reports show the largest verified headcount from one location in a round. **Unable to assess** entries are excluded from the headcount and rate. Rows grouped by hand hygiene moment or precaution type may overlap.
 
 ## Data storage
 
 Live observations and settings are stored in the current browser profile for the current site URL. New audits save role, facility, ward or area, observation date, and selections. The app stores aggregate headcounts for reporting. Earlier observations can still use their temporary person keys as evidence. Use location labels without patient identifiers. The Excel export contains aggregate rows only. GitHub Pages serves the app files and receives no observation records.
 
-Each browser profile has its own dataset. Export reports you need to keep before clearing site data or changing browsers or hosting URLs. Excel exports cannot be imported as source observations. Review intended report audiences and overlapping filters before sharing results, since small-group suppression cannot remove what readers may infer from other reports or outside knowledge.
+Each browser profile has its own dataset. Export reports you need to keep before clearing site data or changing browsers or hosting URLs. Excel exports cannot be imported as source observations. Review small groups and overlapping filters before sharing to protect staff privacy.
 
 In Hand Hygiene and in Fluorescent markers mode, **Reports → Reset audit data** clears that audit's results in the current browser after confirmation. In ATP testing mode, **Reports → Reset ATP readings** clears ATP results. Reuse your facility and other saved choices for the next audit.
 

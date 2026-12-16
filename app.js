@@ -286,7 +286,7 @@
             <small>${escape(detail)} · ${escape(location)}</small></div></li>`
         }).join('')}</ul>` : '<div class="empty">New observations appear here.</div>'}
         ${entries.some(entry => entry.outcome !== 'unclear') ? `
-          <div class="headcount-shortcut">${button('headcounts', 'Confirm headcounts', 'people', { extra: disabled(storageError && !demo) })}</div>` : ''}
+          <div class="headcount-shortcut">${button('headcounts', 'Record headcounts', 'people', { extra: disabled(storageError && !demo) })}</div>` : ''}
       </section>`
   }
 
@@ -330,7 +330,6 @@
   }
 
   function reports() {
-    const { minimum } = state().settings
     const facilities = reportFacilities()
     if (filters.facility && !facilities.some(facility => facility.id === filters.facility)) {
       filters.facility = ''
@@ -338,7 +337,6 @@
     }
     const invalid = filters.from && filters.to && filters.from > filters.to
     const rows = invalid ? [] : reportRows()
-    const hidden = rows.some(row => row.hidden)
     const availableGroups = ['area', 'facility', 'role', ...(filters.metric === 'hygiene' ? ['moment'] : ['precaution', 'check'])]
     const rate = new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
     return `
@@ -351,7 +349,7 @@
         <div class="panel-header">
           ${cardTitle('filter', 'Build a table')}
           ${state().observations.some(entry => entry.outcome !== 'unclear')
-            ? button('headcounts', 'Confirm headcounts', 'people', { extra: disabled(storageError && !demo) }) : ''}
+            ? button('headcounts', 'Record headcounts', 'people', { extra: disabled(storageError && !demo) }) : ''}
         </div>
         <div class="filter-grid">
           ${selectField('metric', 'Measure', Object.entries(metrics), filters.metric)}
@@ -365,24 +363,20 @@
       </section>
       <section class="card report-table" aria-labelledby="report-title">
         <div class="section-head"><h2 id="report-title">${metrics[filters.metric]} by ${dimensions[filters.group].toLowerCase()}</h2>
-        <p>Group results are intended for quality improvement.</p></div>
-        <p class="notice${hidden ? ' warning' : ''}">${icon(hidden ? 'shield' : 'info')}<span>
-          ${hidden ? '<strong>Results hidden where headcount is insufficient.</strong> ' : ''}Each group needs at least <strong>${minimum} distinct people with assessed opportunities at one location in one round</strong>. Confirm headcounts for each audited location.
-        </span></p>
+        <p>Use results for quality improvement. Review small groups before sharing to protect staff privacy.</p></div>
         ${rows.length ? `
           <div class="table-scroll" tabindex="0" role="region" aria-label="Audit results">
             <table id="results-table">
-              <thead><tr><th scope="col">${dimensions[filters.group]}</th><th scope="col" class="numeric">People (minimum)</th>
+              <thead><tr><th scope="col">${dimensions[filters.group]}</th><th scope="col" class="numeric">Verified headcount</th>
               <th scope="col" class="numeric">Assessed opportunities</th><th scope="col" class="numeric">${filters.metric === 'hygiene' ? 'Performed' : 'Met'}</th>
-              <th scope="col" class="numeric">Rate</th><th scope="col">Status</th></tr></thead>
+              <th scope="col" class="numeric">Rate</th></tr></thead>
               <tbody>${rows.map(row => `<tr><th scope="row">${escape(row.name)}</th>
-                ${row.hidden ? `<td class="numeric">—</td><td class="numeric">—</td><td class="numeric">—</td><td class="numeric">—</td><td><span class="status-badge">${row.status}</span></td>`
-                  : `<td class="numeric">${row.people}</td><td class="numeric">${row.total}</td><td class="numeric">${row.met}</td>
-                  <td class="numeric rate-cell">${rate.format(row.rate)}</td><td><span class="status-badge ready">Reportable</span></td>`}
+                <td class="numeric">${row.people ?? '—'}</td><td class="numeric">${row.total}</td><td class="numeric">${row.met}</td>
+                <td class="numeric rate-cell">${rate.format(row.rate)}</td>
               </tr>`).join('')}</tbody>
             </table>
           </div>
-          <p class="report-legend">The people column shows the largest verified headcount from one location in a round. A headcount applies when the group contains all assessed observations it covers. ${['moment', 'precaution'].includes(filters.group)
+          <p class="report-legend">Headcounts are optional. A dash means there is no verified count for the group. The table shows the largest verified headcount from one location in a round. A tally applies when the group includes every assessed opportunity it covers. ${['moment', 'precaution'].includes(filters.group)
             ? 'One opportunity can qualify for multiple rows. '
             : ''}Rates use assessed opportunities only.</p>`
           : `<div class="report-empty"><div class="empty"><strong>No results to display</strong>${invalid ? 'Adjust the report date range.' : 'Log an observation or adjust the report filters.'}</div></div>`}
@@ -397,7 +391,7 @@
     const facilities = activeFacilities(settings)
     const saveDisabled = disabled(storageError && !demo)
     return `
-      ${pageHead('Settings', 'Set up facilities, staff roles, and the reporting minimum for this browser.')}
+      ${pageHead('Settings', 'Set up facilities, staff roles, and precaution checks for this browser.')}
       <div class="settings-grid">
         <section class="card settings-card" aria-label="Facilities and locations">
           <div class="panel-header">
@@ -430,13 +424,6 @@
           <div class="settings-actions"><p class="help">Changes apply to new selections. Existing observations keep their labels.</p>
             <button type="submit" class="button primary"${saveDisabled}>Save lists</button></div>
           <p class="form-error" id="list-error" role="alert" hidden></p>
-        </form>
-        <form class="card settings-card" id="privacy-form">
-          ${cardTitle('shield', 'Small-group protection', 'Use the reporting minimum set by your facility.')}
-          <label class="field minimum" for="minimum"><span>Minimum people</span>
-            <input required type="number" min="2" max="100" step="1" name="minimum" id="minimum" value="${settings.minimum}"${saveDisabled}></label>
-          <div class="settings-actions"><p class="help">Reports use distinct people from one round. Confirm counts for role-only observations when you know how many people were observed.</p>
-            <button type="submit" class="button primary"${saveDisabled}>Save minimum</button></div>
         </form>
         <section class="card settings-card">
           ${cardTitle('info', 'Audit references')}
@@ -755,7 +742,7 @@
       </fieldset>`
     }).join('')
 
-    openDialog('Confirm headcounts', 'Count distinct people assessed at the selected location for each measure. Leave uncertain counts blank.',
+    openDialog('Record headcounts', 'Headcounts are optional. Enter the number of distinct people assessed for each measure at the selected location.',
       selectField('headcount-location', 'Round and location', choices, selected) + sections
       + '<p id="headcount-error" class="form-error" role="alert" hidden></p>', 'Save headcounts', async data => {
         const entered = scopes.filter(scope => data.get(scope.field) !== '').map(({ id, field, ...scope }) => ({
@@ -866,7 +853,7 @@
     })) {
       if (!sameLocation(last, state().round)) {
         render()
-        notify(`Observation in ${last.area} undone.${clearedHeadcounts ? ' Confirm that location’s headcounts again.' : ''}`)
+        notify(`Observation in ${last.area} undone.${clearedHeadcounts ? ' Its affected headcounts were cleared.' : ''}`)
         return
       }
       const { settings } = state()
@@ -878,7 +865,7 @@
       draft[mode] = [...last.tags]
       if (mode === 'precautions') draft.check = state().settings.checks.includes(last.check) ? last.check : ''
       render()
-      notify(clearedHeadcounts ? 'Observation undone. Confirm the affected headcounts again.'
+      notify(clearedHeadcounts ? 'Observation undone. The affected headcounts were cleared.'
         : 'Last observation undone. Its selections are ready to correct.')
     }
   }
@@ -944,7 +931,6 @@
         `Grouped by ${dimensions[filters.group].toLowerCase()}`,
         `Facility: ${facilityLabel || 'All facilities'} | Ward or area: ${locationLabel || 'All wards and areas'}`,
         `Observation dates: ${filters.from || 'Any start'} to ${filters.to || 'Any end'}`,
-        `Reporting minimum: ${state().settings.minimum} people at one location in one round.`,
         ...(['moment', 'precaution'].includes(filters.group) ? ['One observation can qualify for multiple rows.'] : []),
       ],
       table: document.querySelector('#results-table'),
@@ -958,8 +944,7 @@
     const isExample = Boolean(demo)
     trigger.disabled = true
     try {
-      const { settings } = state()
-      const blob = await RoundsWorkbook.workbook(rows, { ...filters, ...reportLocations() }, settings.minimum, isExample)
+      const blob = await RoundsWorkbook.workbook(rows, { ...filters, ...reportLocations() }, isExample)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -1073,11 +1058,6 @@
     const data = new FormData(event.target)
     if (event.target.id === 'dialog-form') {
       if (!busy) await pendingDialog(data)
-    } else if (event.target.id === 'privacy-form') {
-      if (await changeState(latest => { latest.settings.minimum = Number(data.get('minimum')) })) {
-        render()
-        notify('Reporting minimum saved.')
-      }
     } else if (event.target.id === 'options-form') {
       const names = Object.keys(observationLists)
       const lists = Object.fromEntries(names.map(name => [name, cleanLabels(data.get(name))]))

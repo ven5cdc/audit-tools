@@ -64,7 +64,7 @@ svg { display: block; width: 20px; height: 20px; flex: none; }
 .breadcrumb svg { width: 17px; height: 17px; }
 .breadcrumb strong { color: var(--ink); font-weight: 650; }
 .slash { color: #9899a3; }
-.example-badge, .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 6px; background: var(--amber-bg); color: var(--amber); font-size: 12px; font-weight: 700; }
+.example-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 6px; background: var(--amber-bg); color: var(--amber); font-size: 12px; font-weight: 700; }
 main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 40px; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 21px; }
 .page-head h1 { font-size: clamp(32px, 4vw, 43px); font-weight: 750; line-height: 1.08; letter-spacing: -.055em; }
@@ -166,9 +166,6 @@ select:invalid { color: var(--muted); }
 .filter-grid input { min-width: 0; }
 .report-table { margin-top: 15px; }
 .section-head { padding: 17px 18px 13px; }
-.notice { display: flex; align-items: flex-start; gap: 8px; margin: 0 18px 13px; padding: 9px 10px; border-radius: 8px; background: var(--lavender); color: var(--purple-dark); font-size: 13px; }
-.notice.warning { background: var(--amber-bg); color: var(--amber); }
-.notice svg { width: 17px; height: 17px; margin-top: 1px; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; white-space: nowrap; }
 thead { text-align: left; color: #4a4b57; background: #f6f5f8; }
@@ -176,7 +173,6 @@ th, td { padding: 11px 13px; border-top: 1px solid #eeedf0; }
 th:first-child { padding-left: 18px; }
 tbody th { text-align: left; }
 .numeric { text-align: right; font-variant-numeric: tabular-nums; }
-.status-badge.ready { color: var(--green); background: var(--green-bg); }
 .rate-cell { font-weight: 800; }
 .report-empty { padding: 19px; }
 .report-legend, .help { color: var(--muted); font-size: 12px; }
@@ -191,7 +187,6 @@ tbody th { text-align: left; }
 .config-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .config-grid textarea { min-height: 126px; resize: vertical; }
 .settings-actions { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-.minimum { width: 120px; margin: 11px 0 6px; }
 .settings-card > p { margin-top: 6px; }
 .references { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; }
 .form-error { color: #8d3038; font-size: 13px; margin-top: 6px; }
