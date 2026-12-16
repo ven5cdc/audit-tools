@@ -40,7 +40,7 @@
 
   function connect({
     main, workspace, change, render, notify, heading, html, option, options, key, distinct,
-    savedLocations, customSurfaces, presets, cleaningTypes, makeId, today, validDay, isExample, blocked,
+    savedLocations, customSurfaces, presets, cleaningTypes, makeId, today, validDay, isExample, blocked, wardField, locationSuggestions,
   }) {
     const rows = () => workspace().atpEntries
     const newFilters = () => ({ group: 'area', facility: '', area: '', from: '', to: '' })
@@ -58,12 +58,16 @@
     let original = null
     let showReadings = false
     let saving = false
+    let addingWard = false
+    let addingSurface = false
 
     function resetSelections() {
       draft = freshDraft()
       filters = newFilters()
       original = null
       showReadings = false
+      addingWard = false
+      addingSurface = false
     }
 
     function exampleReadings() {
@@ -74,14 +78,21 @@
       }))
     }
 
-    function suggestions() {
-      const places = workspace().locations
-      const sites = places.filter(place => key(place.facility) === key(draft.facility))
-      return {
-        facility: distinct(places.map(place => place.facility)).filter(Boolean),
-        area: distinct(sites.map(place => place.area)).filter(Boolean),
-        room: distinct(sites.filter(place => key(place.area) === key(draft.area)).map(place => place.room ?? '')).filter(Boolean),
-        surface: distinct([...presets, ...workspace().surfaces]),
+    function selectFacility(facility, area = '') {
+      Object.assign(draft, { facility, area, room: '' })
+      addingWard = false
+    }
+
+    function clearLocation(matches, affectedFields) {
+      if (original || !matches(draft)) return
+      for (const field of affectedFields) draft[field] = ''
+      if (affectedFields.includes('area')) addingWard = false
+    }
+
+    function clearSurfaceChoice(keep) {
+      if (!original && !keep(draft.surface)) {
+        draft.surface = ''
+        addingSurface = false
       }
     }
 
@@ -99,22 +110,52 @@
         ${help ? `<small id="atp-${name}-help">${help}</small>` : ''}</div>`
     }
 
+    function facilityPicker(facilities) {
+      if (!facilities.length) return textField('facility', 'Facility', null, true)
+      const choices = distinct([...facilities, draft.facility]).filter(Boolean)
+      return `<div class="field"><label for="atp-facility">Facility</label>
+        <select id="atp-facility" name="facility" required>
+          ${option('', 'Choose a facility', draft.facility)}${options(choices, draft.facility)}
+        </select></div>`
+    }
+
+    function surfacePicker() {
+      const choices = distinct([...presets, ...workspace().surfaces])
+      const picked = choices.find(surface => key(surface) === key(draft.surface))
+      const useCustom = addingSurface || Boolean(draft.surface && !picked)
+      const value = useCustom ? 'custom' : picked ? JSON.stringify(picked) : ''
+      return `<div class="field" id="atp-surface-field"><label for="atp-surface">Surface</label>
+        <select id="atp-surface" data-atp-surface-picker required>
+          ${option('', 'Choose a surface', value)}
+          ${choices.map(surface => option(JSON.stringify(surface), surface, value)).join('')}
+          ${option('custom', 'Add a custom surface', value)}
+        </select>
+        ${useCustom ? `<div class="custom-ward"><label for="atp-custom-surface">Custom surface</label>
+          <input id="atp-custom-surface" name="surface" value="${html(draft.surface)}" maxlength="80" required></div>` : ''}
+      </div>`
+    }
+
     function logView() {
-      const known = suggestions()
+      const known = locationSuggestions(draft)
       return heading(original ? 'Edit ATP reading' : 'Record ATP', 'Log one surface test in relative light units (RLU).')
         + `<div class="mark-layout">
           <form id="atp-form" class="card placement atp-form">
-            <div class="card-heading"><h2>Test location</h2></div>
+            <div class="card-heading placement-location-heading"><h2>Test location</h2>
+              <button type="button" class="button secondary" id="add-facility" data-action="add-facility"
+                aria-haspopup="dialog"${blocked() ? ' disabled' : ''}>Add facility</button></div>
             <div class="placement-fields">
-              ${textField('facility', 'Facility', known.facility, true)}
-              ${textField('area', 'Ward or area', known.area, true)}
+              ${facilityPicker(known.facility)}
+              <div class="field" id="atp-ward-field">${wardField(known.area, draft.area, addingWard, 'atp')}</div>
               ${textField('room', 'Room or zone (optional)', known.room)}
-              ${textField('surface', 'Surface', known.surface, true)}
+              ${surfacePicker()}
               <div class="field"><label for="atp-type">Cleaning type</label>
                 <select id="atp-type" name="type">${options(cleaningTypes, draft.type)}</select></div>
               <div class="field"><label for="atp-testedOn">Test date</label>
                 <input id="atp-testedOn" type="date" name="testedOn" value="${html(draft.testedOn)}" max="${today()}" required></div>
             </div>
+            <div class="atp-managers">${workspace().locations.length ? `
+              <button type="button" class="subtle-action choice-manager" id="manage-locations" data-action="manage-locations" aria-haspopup="dialog">Manage saved locations</button>` : ''}${workspace().surfaces.length ? `
+              <button type="button" class="subtle-action choice-manager" id="manage-surfaces" data-action="manage-surfaces" aria-haspopup="dialog">Manage custom surfaces</button>` : ''}</div>
             <section class="atp-section" aria-labelledby="atp-readings-heading">
               <div class="card-heading"><div><h2 id="atp-readings-heading">Meter readings</h2>
                 <p>Record the post-cleaning reading. Add a baseline if your protocol calls for paired testing.</p></div></div>
@@ -281,16 +322,26 @@
       }
     }
 
-    function syncSuggestions() {
-      const { area, room } = suggestions()
-      main.querySelector('#atp-choice-area').innerHTML = options(area)
-      main.querySelector('#atp-choice-room').innerHTML = options(room)
+    function updateTestLocation(field, value) {
+      if (draft[field] === value) return
+      if (field === 'facility') {
+        selectFacility(value)
+        const { area } = locationSuggestions(draft)
+        main.querySelector('#atp-ward-field').innerHTML = wardField(area, draft.area, addingWard, 'atp')
+      } else {
+        draft.area = value
+        draft.room = ''
+      }
+      main.querySelector('#atp-room').value = draft.room
+      main.querySelector('#atp-choice-room').innerHTML = options(locationSuggestions(draft).room)
     }
 
     function edit(id) {
       original = rows().find(row => row.id === id) ?? null
       if (!original) return
       draft = Object.fromEntries([...fields, ...numeric].map(field => [field, String(original[field] ?? '')]))
+      addingWard = false
+      addingSurface = false
       if (location.hash === '#atp') {
         render()
         main.querySelector('#atp-after').focus()
@@ -321,7 +372,7 @@
     async function save(form) {
       if (saving || blocked()) return
       const data = new FormData(form)
-      const values = Object.fromEntries(fields.map(field => [field, String(data.get(field) ?? '').trim()]))
+      const values = Object.fromEntries(fields.map(field => [field, String(data.get(field) ?? draft[field]).trim()]))
       const measurements = Object.fromEntries(numeric.map(field => {
         const value = String(data.get(field) ?? '').trim()
         return [field, value === '' ? null : /^\d+$/.test(value) ? Number(value) : NaN]
@@ -354,6 +405,8 @@
         if (saved) {
           original = null
           draft = { ...Object.fromEntries(fields.map(field => [field, record[field]])), surface: '', ...emptyNumbers() }
+          addingWard = false
+          addingSurface = false
         }
         render()
         notify(saved ? 'ATP reading saved.' : 'This reading changed in another tab. Reopen it from the latest list.')
@@ -372,20 +425,31 @@
       const field = event.target
       if (field.form?.id !== 'atp-form' || !Object.hasOwn(draft, field.name)) return
       if (draft[field.name] === field.value) return
-      if (field.name === 'facility') {
-        draft.area = ''
-        main.querySelector('#atp-area').value = ''
-      }
-      if (field.name === 'facility' || field.name === 'area') {
-        draft.room = ''
-        main.querySelector('#atp-room').value = ''
-      }
-      draft[field.name] = field.value
-      if (field.name === 'facility' || field.name === 'area') syncSuggestions()
+      if (field.name === 'facility' || field.name === 'area') updateTestLocation(field.name, field.value)
+      else draft[field.name] = field.value
       main.querySelector('#atp-feedback').textContent = draftStatus()
     })
     main.addEventListener('change', event => {
-      const { atpFilter } = event.target.dataset
+      const field = event.target
+      const { atpFilter } = field.dataset
+      if (field.id === 'atp-facility') {
+        updateTestLocation('facility', field.value)
+        return
+      }
+      if (Object.hasOwn(field.dataset, 'atpWardPicker')) {
+        addingWard = field.value === 'custom'
+        updateTestLocation('area', field.value && !addingWard ? JSON.parse(field.value) : '')
+        main.querySelector('#atp-ward-field').innerHTML = wardField(locationSuggestions(draft).area, draft.area, addingWard, 'atp')
+        main.querySelector(addingWard ? '#atp-custom-area' : '#atp-area').focus({ preventScroll: true })
+        return
+      }
+      if (Object.hasOwn(field.dataset, 'atpSurfacePicker')) {
+        addingSurface = field.value === 'custom'
+        draft.surface = field.value && !addingSurface ? JSON.parse(field.value) : ''
+        main.querySelector('#atp-surface-field').outerHTML = surfacePicker()
+        main.querySelector(addingSurface ? '#atp-custom-surface' : '#atp-surface').focus({ preventScroll: true })
+        return
+      }
       if (!Object.hasOwn(filters, atpFilter)) return
       filters[atpFilter] = event.target.value
       if (atpFilter === 'facility') filters.area = ''
@@ -402,6 +466,8 @@
         case 'cancel':
           original = null
           draft = freshDraft()
+          addingWard = false
+          addingSurface = false
           render()
           main.querySelector('#atp-after').focus()
           break
@@ -416,7 +482,7 @@
         case 'reset': resetReadings(button); break
       }
     })
-    return { logView, reportView, resetSelections, exampleReadings }
+    return { logView, reportView, resetSelections, exampleReadings, selectFacility, clearLocation, clearSurfaceChoice }
   }
 
   globalThis.CleaningAtp = { connect, validReading }

@@ -183,6 +183,8 @@ dialog p { margin-top: 7px; color: var(--muted); overflow-wrap: anywhere; }
 .toast:empty { display: none; }
 .noscript { margin: 14px; }
 .atp-form h2 { overflow-wrap: anywhere; }
+.atp-managers { display: flex; flex-wrap: wrap; gap: 0 12px; margin-block-start: 4px; }
+.atp-managers:empty { display: none; }
 .atp-form .atp-section { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line); }
 .atp-form small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 .atp-form .placement-footer { flex-wrap: wrap; }
@@ -241,8 +243,16 @@ dialog p { margin-top: 7px; color: var(--muted); overflow-wrap: anywhere; }
   .stat > span, .stat p { font-size: 11px; }
 }
 
+@media (max-width: 480px) {
+  .atp-form .atp-section .placement-fields { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .atp-form .placement-footer { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .atp-form #atp-feedback:empty { position: absolute; }
+  .atp-form #atp-save { flex: 1; }
+}
+
 @media (max-width: 360px) {
   .app-nav a > span:first-child { display: none; }
   .page-heading { flex-wrap: wrap; }
   .surface-button { padding-inline: 6px; }
+  .atp-form > .placement-fields { grid-template-columns: minmax(0, 1fr); }
 }

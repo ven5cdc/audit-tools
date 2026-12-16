@@ -7,12 +7,12 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>EPA Disinfectant Lookup | Infection Prevention Tools</title>
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./disinfectant-lookup.css?v=3">
+  <link rel="stylesheet" href="./disinfectant-lookup.css?v=5">
   <script defer src="./vendor/jszip.min.js"></script>
   <script defer src="./xlsx.js?v=6"></script>
   <script defer src="./disinfectant-data.js"></script>
-  <script defer src="./disinfectant-report.js?v=2"></script>
-  <script defer src="./disinfectant-lookup.js?v=3"></script>
+  <script defer src="./disinfectant-report.js?v=4"></script>
+  <script defer src="./disinfectant-lookup.js?v=4"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to lookup</a>
@@ -55,16 +55,25 @@
         <p class="disinfectant-error" id="registration-error" role="alert"></p>
 
         <section id="photo-scan" class="photo-scan-panel" aria-labelledby="scan-title" hidden>
-          <h2 id="scan-title">Add a photo of the EPA Reg. No.</h2>
-          <p class="disinfectant-help">Get close to the number and avoid glare. Photos are read on this device and are never uploaded or saved by this app.</p>
+          <h2 id="scan-title">Photograph the EPA Reg. No.</h2>
+          <p class="disinfectant-help">Fill the frame with <strong>EPA Reg. No.</strong> and all the digits next to it. Hold the camera level with the label and avoid glare. The app reads the photo on this device.</p>
           <div class="scan-actions">
-            <button class="button" type="button" id="take-label-photo">Take photo</button>
-            <button class="button" type="button" id="choose-label-photo">Choose photo</button>
-            <input type="file" id="label-camera" accept="image/*" capture="environment" hidden>
-            <input type="file" id="label-file" accept="image/*" hidden>
+            <label class="button scan-file">Take photo
+              <input type="file" id="label-camera" accept="image/*" capture="environment">
+            </label>
+            <label class="button scan-file">Choose photo
+              <input type="file" id="label-file" accept="image/*">
+            </label>
+            <button class="button" type="button" id="scan-manual">Type number</button>
           </div>
-          <p id="scan-status" class="disinfectant-help" role="status"></p>
-          <div id="scan-options" class="scan-actions"></div>
+          <div class="scan-review">
+            <img id="scan-preview" alt="Selected disinfectant label" hidden>
+            <div>
+              <p id="scan-status" class="disinfectant-help" role="status"></p>
+              <progress id="scan-progress" max="1" aria-label="Label scan progress" hidden></progress>
+              <div id="scan-options" class="scan-actions"></div>
+            </div>
+          </div>
         </section>
         <noscript>Enable JavaScript to search the lists and scan labels. The EPA and CDC source links below work without JavaScript.</noscript>
       </form>
@@ -75,12 +84,16 @@
     <section id="facility-report-view" aria-labelledby="facility-report-title" hidden>
       <div class="disinfectant-panel">
         <h2 id="facility-report-title">Facility disinfectant report</h2>
-        <p class="disinfectant-help">Product names and area notes are saved in this browser.</p>
+        <p class="disinfectant-help">Products, wards, and notes are saved in this browser.</p>
         <div class="facility-report-actions">
           <div class="disinfectant-filters">
             <div>
               <label for="report-facility">Facility</label>
               <select id="report-facility" disabled></select>
+            </div>
+            <div>
+              <label for="report-ward">Ward or area</label>
+              <select id="report-ward" disabled></select>
             </div>
           </div>
           <div class="scan-actions">
@@ -147,9 +160,18 @@
           <label for="facility-product-name">Product name on bottle</label>
           <input id="facility-product-name" name="product" maxlength="160" required>
         </div>
+        <fieldset class="facility-notes facility-wards">
+          <legend>Wards or areas in use</legend>
+          <div id="facility-product-wards" class="ward-choices"></div>
+          <div class="ward-entry">
+            <label for="new-report-ward">Add a ward or area</label>
+            <input id="new-report-ward" maxlength="80" placeholder="e.g. ICU">
+            <button class="button" type="button" id="add-report-ward">Add</button>
+          </div>
+        </fieldset>
         <div class="facility-notes">
-          <label for="facility-product-notes">Areas in use and notes</label>
-          <textarea id="facility-product-notes" name="notes" rows="4" maxlength="4000" placeholder="e.g. ICU carts, ED bays, shared equipment room"></textarea>
+          <label for="facility-product-notes">Additional notes</label>
+          <textarea id="facility-product-notes" name="notes" rows="3" maxlength="4000" placeholder="e.g. Stored on isolation carts"></textarea>
         </div>
       </div>
       <p class="disinfectant-error" id="facility-product-error" role="alert"></p>

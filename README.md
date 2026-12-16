@@ -2,9 +2,9 @@
 
 Rounds Audit is a browser-based observation tool for hand hygiene and transmission-based precautions. Open the [Infection Prevention Tools home page](index.html) and choose [Hand hygiene audit](hand-hygiene-audit.html) to get started. **Try example data** opens a separate practice workspace that resets when you leave it.
 
-The home page also links to [EPA Disinfectant Lookup](disinfectant-lookup.html). Enter an EPA Reg. No. or scan a close-up photo of that part of the label. Compare the suggested number with the bottle before looking it up. Results link to current EPA lists and label records and show the wet contact time for each claim when EPA provides one. Follow the label and facility policy.
+The home page also links to [EPA Disinfectant Lookup](disinfectant-lookup.html). Enter an EPA Reg. No. or use **Scan label** to take or choose a close-up of that part of the label. Check the photo preview and compare the suggested number with the bottle. Tap **Look up** beside the suggested number to see the results. If the number is hard to read, retake the photo or tap **Type number**. Follow the product label and facility policy.
 
-Pathogen tiles preview the wet contact time and show the shortest times first. Select a tile to see the matching EPA row and its use directions. List Q opens emerging virus eligibility and the relevant label directions. After lookup, choose **Add to facility report** and record the product name on the bottle and the areas where staff use it. Open **Facility report** to review and edit entries, export to Excel, or print and save a PDF. Facility entries are saved in the current browser.
+Pathogen tiles preview the wet contact time and show the shortest times first. Select a tile to see the matching EPA row and its use directions. List Q opens emerging virus eligibility and the relevant label directions. After lookup, choose **Add to facility report**. Select or add all wards or areas using the product and use **Additional notes** for details. Open **Facility report** to filter by ward, edit entries, export to Excel, or print and save a PDF. Entries saved before ward selection was added appear under **Unassigned** until you assign wards. Facility entries are saved in the current browser.
 
 ## Publish on GitHub Pages
 
@@ -71,6 +71,8 @@ After selecting surfaces, use **Add before photos** to capture or choose an imag
 The audit is saved in the current browser. **Try example data** opens a practice workspace. The report measures marker removal on checked spots. [CDC environmental cleaning monitoring guidance](https://www.cdc.gov/healthcare-associated-infections/hcp/cleaning-global/procedures.html)
 
 ### ATP testing
+
+In **Record ATP**, choose a saved facility or use **Add facility** to enter its wards. Choose a saved ward or add one for this test. You can also select or add a surface and manage the saved locations and surfaces shared by both audit modes.
 
 In **Record ATP**, save one post-cleaning reading in relative light units (RLU) per surface. Add a pre-cleaning reading if your protocol calls for paired testing. Enter the highest passing RLU for the meter, surface, and facility protocol if you want the app to score the reading. Each record retains the cutoff used. Leave the cutoff blank to record a reading without a score.
 

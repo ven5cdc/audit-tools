@@ -233,7 +233,7 @@
   const areaName = entry => entry.area + ' · ' + entry.facility
   const atp = CleaningAtp.connect({
     main, workspace, change, render, notify, heading, html, option, options, key, distinct,
-    savedLocations, customSurfaces, presets, cleaningTypes, makeId, today, validDay,
+    savedLocations, customSurfaces, presets, cleaningTypes, makeId, today, validDay, wardField, locationSuggestions,
     isExample: () => Boolean(example),
     blocked: () => storageError && !example,
   })
@@ -252,33 +252,33 @@
     </div>`
   }
 
-  function wardField(areas) {
-    const saved = areas.find(area => normalize(area) === normalize(placement.area))
-    const useCustom = customArea || Boolean(placement.area && !saved)
+  function wardField(areas, value = placement.area, adding = customArea, prefix = 'place') {
+    const saved = areas.find(area => normalize(area) === normalize(value))
+    const useCustom = adding || Boolean(value && !saved)
     if (!areas.length) {
-      return `<label for="place-area">Ward or area</label>
-        <input id="place-area" name="area" maxlength="80" value="${html(placement.area)}" placeholder="e.g. East wing" required>`
+      return `<label for="${prefix}-area">Ward or area</label>
+        <input id="${prefix}-area" name="area" maxlength="80" value="${html(value)}" placeholder="e.g. East wing" required>`
     }
-    const value = useCustom ? 'custom' : saved ? JSON.stringify(saved) : ''
-    return `<label for="place-area">Ward or area</label>
-      <select id="place-area" data-ward-picker required>
-        ${option('', 'Choose a ward or area', value)}
-        ${areas.map(area => option(JSON.stringify(area), area, value)).join('')}
-        ${option('custom', 'Add a ward or area', value)}
+    const selectedArea = useCustom ? 'custom' : saved ? JSON.stringify(saved) : ''
+    return `<label for="${prefix}-area">Ward or area</label>
+      <select id="${prefix}-area" ${prefix === 'atp' ? 'data-atp-ward-picker' : 'data-ward-picker'} required>
+        ${option('', 'Choose a ward or area', selectedArea)}
+        ${areas.map(area => option(JSON.stringify(area), area, selectedArea)).join('')}
+        ${option('custom', 'Add a ward or area', selectedArea)}
       </select>
       ${useCustom ? `<div class="field custom-ward">
-        <label for="place-custom-area">New ward or area</label>
-        <input id="place-custom-area" name="area" maxlength="80" value="${html(placement.area)}" placeholder="e.g. East wing" required>
+        <label for="${prefix}-custom-area">New ward or area</label>
+        <input id="${prefix}-custom-area" name="area" maxlength="80" value="${html(value)}" placeholder="e.g. East wing" required>
       </div>` : ''}`
   }
 
-  function locationSuggestions() {
+  function locationSuggestions(context = placement) {
     const known = workspace().locations
-    const local = known.filter(location => normalize(location.facility) === normalize(placement.facility))
+    const local = known.filter(location => normalize(location.facility) === normalize(context.facility))
     return {
       facility: distinct(known.map(location => location.facility)),
       area: distinct(local.map(location => location.area).filter(Boolean)),
-      room: distinct(local.filter(location => normalize(location.area) === normalize(placement.area)).map(location => location.room).filter(Boolean)),
+      room: distinct(local.filter(location => normalize(location.area) === normalize(context.area)).map(location => location.room).filter(Boolean)),
     }
   }
 
@@ -584,6 +584,7 @@
     }
     for (const label of selected) if (!keep(label)) selected.delete(label)
     for (const label of draftPhotos.keys()) if (!keep(label)) draftPhotos.delete(label)
+    atp.clearSurfaceChoice(keep)
     render()
     status.textContent = surface ? `${surface} removed from the picker.` : 'Custom surfaces cleared.'
     surfaceDialog.querySelector('[data-action="remove-surface"], #surface-done')?.focus()
@@ -641,9 +642,13 @@
       fail('Could not save the facility. Check browser storage and try again.')
       return
     }
-    draftPhotos.clear()
-    placement = { ...placement, facility, area: areas.length === 1 ? areas[0] : '', room: '' }
-    customArea = false
+    const area = areas.length === 1 ? areas[0] : ''
+    if (view() === 'atp') atp.selectFacility(facility, area)
+    else {
+      draftPhotos.clear()
+      placement = { ...placement, facility, area, room: '' }
+      customArea = false
+    }
     render()
     facilityDialog.close('saved')
     notify('Facility saved.')
@@ -670,11 +675,13 @@
       status.textContent = 'Could not remove the location. Try again.'
       return
     }
+    const affected = ['facility', 'area', 'room'].slice(Math.max(0, path.length - 1))
     if (matches(placement)) {
-      for (const field of ['facility', 'area', 'room'].slice(Math.max(0, path.length - 1))) placement[field] = ''
+      for (const field of affected) placement[field] = ''
       if (path.length < 3) customArea = false
       draftPhotos.clear()
     }
+    atp.clearLocation(matches, affected)
     render()
     status.textContent = path.length ? 'Location removed from suggestions.' : 'Saved location suggestions cleared.'
     locationChoice.focus()
@@ -1030,9 +1037,9 @@
       case 'add-facility':
         facilityDialog.querySelector('form').reset()
         facilityDialog.querySelector('#new-facility-error').hidden = true
-        facilityDialog.querySelector('#facility-dialog-help').textContent = draftPhotos.size
+        facilityDialog.querySelector('#facility-dialog-help').textContent = view() !== 'atp' && draftPhotos.size
           ? 'Save the current placements first if you want to keep their before photos.'
-          : 'Save a facility and its wards before marking surfaces.'
+          : 'Save a facility and its wards for future audits.'
         facilityDialog.returnValue = ''
         facilityDialog.showModal()
         break
@@ -1158,15 +1165,16 @@
   })
 
   surfaceDialog.addEventListener('close', () => {
-    const trigger = document.querySelector('#manage-surfaces') ?? document.querySelector('#new-surface')
+    const trigger = document.querySelector('#manage-surfaces') ?? document.querySelector('#new-surface, #atp-surface')
     trigger?.focus({ preventScroll: true })
   })
   locationsDialog.addEventListener('close', () => {
-    const trigger = document.querySelector('#manage-locations') ?? document.querySelector('#place-facility')
+    const trigger = document.querySelector('#manage-locations') ?? document.querySelector('#place-facility, #atp-facility')
     trigger?.focus({ preventScroll: true })
   })
   facilityDialog.addEventListener('close', () => {
-    const target = facilityDialog.returnValue === 'saved' ? '#place-area' : '#add-facility'
+    const areaField = view() === 'atp' ? '#atp-area' : '#place-area'
+    const target = facilityDialog.returnValue === 'saved' ? areaField : '#add-facility'
     document.querySelector(target)?.focus({ preventScroll: true })
   })
   assessmentDialog.addEventListener('close', () => {
