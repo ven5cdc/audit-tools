@@ -3,6 +3,7 @@
 const registrationPattern = String.raw`\d{1,6}[ \t]*-[ \t]*\d{1,5}(?:[ \t]*-[ \t]*\d{1,6})?`
 const registrationPrefix = String.raw`\bEPA[ \t]+REG(?:ISTRATION)?\.?[ \t]*(?:NO\.?|NUMBER|#)?[ \t]*[:#]?[ \t]*`
 const browsePageSize = 20
+const featuredListIds = ['H', 'P', 'K', 'G']
 
 const listNotes = {
   B: 'The table is for surface disinfectant claims. Use facility TB precautions for respiratory exposure.',
@@ -145,6 +146,43 @@ function claimsByPathogen(matches) {
   return { pathogens: [...pathogens.values()], emerging }
 }
 
+function listMatchGrid(lists, matchedIds) {
+  const grid = element('ul', '', 'epa-list-grid')
+  grid.setAttribute('role', 'list')
+  for (const list of lists) {
+    const matched = matchedIds.has(list.id)
+    const card = link('', list.source)
+    card.append(
+      element('strong', 'List ' + list.id),
+      element('span', matched ? 'Yes' : 'No', 'epa-list-status' + (matched ? ' listed' : '')),
+      element('span', list.id === 'H' ? 'MRSA and/or VRE' : list.id === 'Q' ? 'Emerging virus eligibility' : list.name, 'epa-list-pathogen'),
+    )
+    const item = element('li')
+    item.append(card)
+    grid.append(item)
+  }
+  return grid
+}
+
+function listCoverage(lists, matches, checked) {
+  const matchedIds = new Set(matches.map(({ list }) => list.id))
+  const featured = featuredListIds.map(id => lists.find(list => list.id === id)).filter(Boolean)
+  const remaining = lists.filter(list => !featuredListIds.includes(list.id)).sort((a, b) => a.id.localeCompare(b.id))
+  const section = element('section', '', 'epa-list-coverage')
+  const title = element('h3', 'EPA list matches')
+  title.id = 'epa-list-coverage-title'
+  section.setAttribute('aria-labelledby', title.id)
+  const note = '“No” means this registration wasn’t found in the app’s EPA snapshot.'
+  section.append(title, element('p', checked ? 'EPA tables checked ' + checked + '. ' + note : note, 'disinfectant-help'))
+  if (featured.length) section.append(listMatchGrid(featured, matchedIds))
+  if (remaining.length) {
+    const more = element('details', '', 'epa-more-lists')
+    more.append(element('summary', 'More EPA lists'), listMatchGrid(remaining, matchedIds))
+    section.append(more)
+  }
+  return section
+}
+
 function previewContactTime(rows) {
   const times = rows.flatMap(({ times }) => times.map(({ value }) => {
     const raw = String(value ?? '').trim()
@@ -219,6 +257,10 @@ function startDisinfectantLookup() {
     const section = element('section', '', 'pathogen-section')
     if (pathogens.length) {
       section.append(element('h3', 'Pathogens'))
+      const guidance = element('p', '', 'wet-time-guidance')
+      guidance.append(element('strong', 'Use the longest applicable wet contact time.'),
+        ' For multiple target pathogens, use the longest time on the product label when the other use directions are the same. Follow the label for each target if the directions differ.')
+      section.append(guidance)
       const grid = element('div', '', 'pathogen-tiles')
       const sorted = pathogens.map(pathogen => ({ ...pathogen, preview: previewContactTime(pathogen.rows) }))
         .sort((a, b) => a.preview.seconds - b.preview.seconds || a.name.localeCompare(b.name))
@@ -269,9 +311,9 @@ function startDisinfectantLookup() {
     const matches = byRegistration.get(registration.primary) ?? []
     const claims = getClaims(registration.primary)
     const count = claims.pathogens.length
-    lookupStatus.textContent = matches.length
+    lookupStatus.textContent = count
       ? count + (count === 1 ? ' pathogen match' : ' pathogen matches') + ' in this EPA snapshot.'
-      : 'No match for ' + registration.full + ' in the EPA lists in this snapshot.'
+      : matches.length ? 'See the EPA list matches below.' : 'No match for ' + registration.full + ' in the EPA lists in this snapshot.'
 
     const summary = element('section', '', 'disinfectant-summary')
     const productName = (matches.find(({ list }) => list.id === 'N') ?? matches[0])?.product.name
@@ -290,7 +332,7 @@ function startDisinfectantLookup() {
     add.addEventListener('click', () => facilityReport.open(registration, productName || '', add))
     sourceLinks.append(add, link('Primary registration label records ↗', labelUrl(registration.primary)))
     summary.append(sourceLinks)
-    lookupResults.append(summary)
+    lookupResults.append(summary, listCoverage(lists, matches, checked))
     if (matches.length) lookupResults.append(pathogenTiles(claims))
   })
 

@@ -44,8 +44,19 @@
 .disinfectant-summary { margin: 9px 0 13px; }
 .disinfectant-summary p { margin: 5px 0; }
 .disinfectant-summary h2 { font-size: 23px; overflow-wrap: anywhere; }
+.epa-list-coverage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
+.epa-list-coverage h3 { font-size: 17px; }
+.epa-list-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
+.epa-list-grid a { display: grid; height: 100%; min-height: 44px; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 3px 4px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 9px; color: var(--ink); background: var(--paper); font-size: 13px; text-decoration: none; }
+.epa-list-grid a:hover { border-color: #a693d3; }
+.epa-list-grid strong { color: var(--purple-dark); text-decoration: underline; }
+.epa-list-pathogen { grid-column: 1 / -1; color: var(--muted); overflow-wrap: anywhere; }
+.epa-list-status { padding: 1px 6px; border-radius: 5px; color: var(--muted); background: #f2f1f4; font-size: 12px; font-weight: 700; }
+.epa-list-status.listed { color: var(--green); background: var(--green-bg); }
+.epa-more-lists summary { display: list-item; width: fit-content; padding: 9px 0; cursor: pointer; color: var(--purple-dark); font-size: 14px; font-weight: 700; }
 .pathogen-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .pathogen-section h3 { font-size: 17px; }
+.wet-time-guidance { padding: 9px 11px; border-radius: 8px; color: var(--purple-dark); background: var(--lavender); font-size: 14px; }
 .pathogen-section > .button { justify-self: start; white-space: normal; text-align: left; }
 .pathogen-tiles { display: grid; width: 100%; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 9px; }
 .pathogen-tile { display: flex; min-width: 0; min-height: 44px; flex-direction: column; align-items: start; gap: 4px; padding: 10px; border: 1px solid #d9d1ed; border-radius: 13px; background: var(--paper); color: var(--ink); text-align: left; line-height: 1.25; overflow-wrap: anywhere; }
