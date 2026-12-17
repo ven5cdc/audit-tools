@@ -1,0 +1,38 @@
+.isolation-guide { max-width: 1080px; }
+.isolation-intro { margin-bottom: 17px; }
+.isolation-search, .isolation-card, .isolation-empty, .isolation-resources { padding: clamp(14px, 2.4vw, 21px); }
+.isolation-fields { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(175px, 1fr); gap: 10px; }
+.isolation-fields label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.isolation-fields input, .isolation-fields select { min-width: 0; min-height: 44px; font-size: 16px; font-weight: 400; }
+.isolation-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.isolation-shortcuts .button { min-height: 44px; padding-inline: 10px; }
+.isolation-basis { margin-block: 13px 18px; padding: 11px 13px; border-left: 3px solid #bca7eb; border-radius: 0 8px 8px 0; background: var(--lavender); color: var(--purple-dark); font-size: 13px; }
+.isolation-basis a { display: inline-block; margin-top: 4px; font-weight: 700; }
+.isolation-results-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.isolation-results-heading h2, .isolation-resources h2 { font-size: 20px; line-height: 1.25; letter-spacing: -.025em; }
+.isolation-results-heading .button { min-height: 44px; }
+.isolation-count { margin: 2px 0 9px; color: var(--muted); font-size: 13px; }
+.isolation-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr)); align-items: start; gap: 11px; }
+.isolation-results:empty { display: none; }
+.isolation-card { display: grid; gap: 10px; }
+.isolation-card h3 { font-size: 19px; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.isolation-scenario { display: grid; gap: 6px; }
+.isolation-scenario + .isolation-scenario { padding-top: 10px; border-top: 1px solid var(--border); }
+.isolation-scenario h4 { margin: 0; font-size: 14px; line-height: 1.35; }
+.isolation-types { display: flex; flex-wrap: wrap; gap: 4px; }
+.isolation-type { display: inline-block; padding: 3px 8px; border-radius: 7px; background: #f0eff3; color: #474550; font-size: 12px; font-weight: 750; }
+.isolation-type-contact { background: var(--amber-bg); color: var(--amber); }
+.isolation-type-droplet { background: #e7f1fb; color: #214f79; }
+.isolation-type-airborne { background: var(--lavender); color: var(--purple-dark); }
+.isolation-type-enhanced { background: var(--green-bg); color: var(--green); }
+.isolation-type-specific { background: #f6ebef; color: #78394d; }
+.isolation-duration { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px; font-size: 14px; }
+.isolation-note, .isolation-empty p, .isolation-resources p { color: var(--muted); font-size: 13px; }
+.isolation-source-links { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 4px; font-size: 13px; font-weight: 650; }
+.isolation-empty p + p, .isolation-resources p { margin-top: 6px; }
+.isolation-resources { margin-top: 18px; }
+.isolation-resources ul { display: grid; gap: 5px; margin: 8px 0 0; padding-left: 19px; font-size: 13px; }
+@media (max-width: 530px) {
+  .isolation-fields { grid-template-columns: minmax(0, 1fr); }
+  .isolation-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

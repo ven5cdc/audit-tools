@@ -6,6 +6,8 @@ The home page also links to [EPA Disinfectant Lookup](disinfectant-lookup.html).
 
 **EPA list matches** shows Yes or No for each list in the app’s snapshot and links to the current EPA list. A No means the registration wasn’t found in that snapshot. Pathogen tiles preview the wet contact time and show the shortest times first. Select a tile to see the matching EPA row and its use directions. When the label gives the same use directions apart from contact time for multiple target pathogens, use the longest of their label contact times. List Q opens emerging virus eligibility and the relevant label directions. After lookup, choose **Add to facility report**. Select or add all wards or areas using the product and use **Additional notes** for details. Open **Facility report** to filter by ward, edit entries, export to Excel, or print and save a PDF. Entries saved before ward selection was added appear under **Unassigned** until you assign wards. Facility entries are saved in the current browser.
 
+The [Isolation Precautions Lookup](isolation-guidelines.html) summarizes selected conditions from CDC’s online Appendix A and disease-specific guidance. Search common names or abbreviations, or filter by precaution type. Each condition links to CDC. The full appendix covers additional conditions.
+
 ## Publish on GitHub Pages
 
 1. Create a GitHub repository for the app. Put the contents of this folder at the repository root, including the `vendor` folder and the empty `.nojekyll` file.

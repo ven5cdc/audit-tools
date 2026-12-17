@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f5">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <title>Isolation Precautions Lookup | Infection Prevention Tools</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./isolation-guidelines.css?v=1">
+  <script defer src="./isolation-guidelines-data.js?v=1"></script>
+  <script defer src="./isolation-guidelines.js?v=1"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to lookup</a>
+  <header class="topbar">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="./index.html">Infection Prevention Tools</a>
+      <span class="slash" aria-hidden="true">/</span><strong>Isolation</strong>
+    </nav>
+  </header>
+  <main class="isolation-guide" id="main">
+    <header class="page-head isolation-intro">
+      <div>
+        <h1>Isolation precautions</h1>
+        <p>Find the precaution type and duration for selected infections and conditions in healthcare settings.</p>
+      </div>
+    </header>
+    <section class="card isolation-search" aria-label="Find a condition">
+      <form id="isolation-form" role="search">
+        <div class="isolation-fields">
+          <label for="isolation-query">Pathogen or condition
+            <input type="search" id="isolation-query" placeholder="e.g. C. diff, shingles, or TB" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          </label>
+          <label for="isolation-precaution">Precaution type
+            <select id="isolation-precaution">
+              <option value="">All types</option>
+              <option value="contact">Contact</option>
+              <option value="droplet">Droplet</option>
+              <option value="airborne">Airborne</option>
+              <option value="standard">Standard only</option>
+              <option value="enhanced">Enhanced Barrier</option>
+              <option value="specific">Disease-specific</option>
+            </select>
+          </label>
+        </div>
+        <div class="isolation-shortcuts" role="group" aria-label="Common searches">
+          <button class="button" type="button" data-isolation-search="C. diff">C. diff</button>
+          <button class="button" type="button" data-isolation-search="C. auris">C. auris</button>
+          <button class="button" type="button" data-isolation-search="Norovirus">Norovirus</button>
+          <button class="button" type="button" data-isolation-search="RSV">RSV</button>
+          <button class="button" type="button" data-isolation-search="Measles">Measles</button>
+          <button class="button" type="button" data-isolation-search="TB">TB</button>
+        </div>
+      </form>
+    </section>
+    <div class="isolation-basis">
+      <p><strong>Standard Precautions apply to all care.</strong> Check facility policy and CDC guidance before stopping precautions.</p>
+      <a href="https://www.cdc.gov/infection-control/hcp/isolation-precautions/appendix-a-type-duration.html">Open the full CDC Appendix A</a>
+    </div>
+    <section aria-labelledby="isolation-results-heading">
+      <div class="isolation-results-heading">
+        <h2 id="isolation-results-heading">Results</h2>
+        <button class="button" type="button" id="clear-isolation-filters" hidden>Clear filters</button>
+      </div>
+      <p class="isolation-count" id="isolation-count" role="status"></p>
+      <div class="isolation-results" id="isolation-results"></div>
+      <div class="card isolation-empty" id="isolation-empty" hidden>
+        <p><strong>No matching conditions in this lookup.</strong></p>
+        <p>Try another name, clear the precaution filter, or <a href="https://www.cdc.gov/infection-control/hcp/isolation-precautions/appendix-a-type-duration.html">search the full CDC Appendix A</a>.</p>
+      </div>
+    </section>
+    <section class="card isolation-resources" aria-labelledby="isolation-sources-title">
+      <h2 id="isolation-sources-title">CDC reference links</h2>
+      <p>This lookup summarizes selected entries from the 2007 guideline’s online Appendix A and linked CDC guidance. Sources checked <time datetime="2026-12-17">December 17, 2026</time>.</p>
+      <ul>
+        <li><a href="https://www.cdc.gov/infection-control/hcp/basics/transmission-based-precautions.html">Transmission-Based Precautions and room signs</a></li>
+        <li><a href="https://www.cdc.gov/infection-control/hcp/isolation-precautions/appendix-a-table-2.html">Empiric precautions when the cause is unknown</a></li>
+        <li><a href="https://www.cdc.gov/long-term-care-facilities/hcp/prevent-mdro/ppe.html">Enhanced Barrier Precautions in nursing homes</a></li>
+      </ul>
+    </section>
+    <noscript><p>Enable JavaScript to search this lookup. Use the CDC Appendix A link to view the full guidance.</p></noscript>
+  </main>
+</body>
+</html>
