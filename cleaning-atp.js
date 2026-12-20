@@ -45,8 +45,13 @@
     const rows = () => workspace().atpEntries
     const newFilters = () => ({ group: 'area', facility: '', area: '', from: '', to: '' })
     const freshDraft = () => {
-      const recent = rows().at(-1)
-      const location = recent ?? workspace().locations.at(-1)
+      const locations = workspace().locations
+      const last = rows().at(-1)
+      // Historical tests remain in reports even after the shortcut has been removed.
+      const recent = last && locations.some(place =>
+        key(place.facility, place.area, place.room ?? '') === key(last.facility, last.area, last.room)
+      ) ? last : null
+      const location = recent ?? locations.at(-1)
       return {
         facility: location?.facility ?? '', area: location?.area ?? '', room: location?.room ?? '',
         type: recent?.type ?? 'Unspecified', surface: '', protocol: recent?.protocol ?? '',
@@ -244,7 +249,9 @@
             <input id="atp-filter-from" type="date" data-atp-filter="from" value="${html(filters.from)}"></div>
           <div class="field"><label for="atp-filter-to">End date</label>
             <input id="atp-filter-to" type="date" data-atp-filter="to" value="${html(filters.to)}"></div>
-          <p class="report-date-help">Filters use the recorded test date. Start and end dates are included.</p>
+          <div class="report-date-help"><p>Filters use the recorded test date. Start and end dates are included.</p>
+            <button type="button" class="subtle-action" data-atp-action="clear-filters"${filters.facility || filters.area || filters.from || filters.to ? '' : ' hidden'}>Clear filters</button>
+          </div>
         </section>
         ${badRange ? '<p class="alert" role="alert">Choose an end date on or after the start date.</p>' : ''}
         ${summary.length ? `<section class="report-metrics" aria-label="ATP results summary">
@@ -257,7 +264,7 @@
           ${summary.length ? `<div class="table-scroll" role="region" aria-label="ATP results" tabindex="0"><table id="atp-summary">
             <thead><tr><th scope="col">${groupLabels[filters.group]}</th>${columns.map(column => `<th scope="col">${column}</th>`).join('')}</tr></thead>
             <tbody>${summary.map(row => `<tr><th scope="row">${html(row.name)}</th>
-              ${values(row).map(value => `<td>${value}</td>`).join('')}<td class="rate-cell">${rateText(row.rate)}</td></tr>`).join('')}</tbody>
+              ${values(row).map((value, index) => `<td data-label="${columns[index]}">${value}</td>`).join('')}<td class="rate-cell" data-label="Within cutoff">${rateText(row.rate)}</td></tr>`).join('')}</tbody>
           </table></div>` : '<div class="report-empty">No ATP readings match these filters.</div>'}
           <p class="report-foot">ATP indicates residual organic material. Interpret readings with your meter, surface, and facility protocol.
             <a href="${guidance}">CDC cleaning monitoring guidance</a></p>
@@ -278,7 +285,7 @@
         <div class="table-scroll" role="region" aria-label="Individual ATP readings" tabindex="0"><table>
           <thead><tr>${readingColumns.map(column => `<th scope="col">${column}</th>`).join('')}<th scope="col">Edit</th></tr></thead>
           <tbody>${items.slice().reverse().map(row => `<tr><th scope="row">${html(row.surface)}</th>
-            ${readingValues(row).slice(1).map(value => `<td>${html(present(value))}</td>`).join('')}
+            ${readingValues(row).slice(1).map((value, index) => `<td data-label="${readingColumns[index + 1]}">${html(present(value))}</td>`).join('')}
             <td><button type="button" class="subtle-action" data-atp-action="edit" data-atp-id="${html(row.id)}"
               aria-label="Edit ATP reading for ${html(row.surface)}">Edit</button></td></tr>`).join('')}</tbody>
         </table></div></details>`
@@ -462,6 +469,11 @@
       const button = event.target.closest('button[data-atp-action]')
       if (!button || button.disabled || saving) return
       switch (button.dataset.atpAction) {
+        case 'clear-filters':
+          filters = { ...newFilters(), group: filters.group }
+          render()
+          main.querySelector('#atp-filter-facility').focus({ preventScroll: true })
+          break
         case 'edit': edit(button.dataset.atpId); break
         case 'cancel':
           original = null

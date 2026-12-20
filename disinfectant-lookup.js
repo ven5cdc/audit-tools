@@ -1,7 +1,7 @@
 'use strict'
 
 const registrationPattern = String.raw`\d{1,6}[ \t]*-[ \t]*\d{1,5}(?:[ \t]*-[ \t]*\d{1,6})?`
-const registrationPrefix = String.raw`\bEPA[ \t]+REG(?:ISTRATION)?\.?[ \t]*(?:NO\.?|NUMBER|#)?[ \t]*[:#]?[ \t]*`
+const registrationPrefix = String.raw`\bE\.?P\.?A\.?\s+REG(?:ISTRATION)?\.?\s*(?:NO\.?|NUMBER|#)?[\s:#]*`
 const browsePageSize = 20
 const featuredListIds = ['H', 'P', 'K', 'G']
 
@@ -31,8 +31,7 @@ function normalizeRegistration(text) {
 }
 
 function scanRegistrationNumbers(text) {
-  const label = String.raw`\bE\.?P\.?A\.?\s+REG(?:ISTRATION)?\.?\s*(?:NO\.?|NUMBER|#)?[\s:#]*`
-  const pattern = new RegExp(label + '(' + registrationPattern + ')(?![\\w-])', 'gi')
+  const pattern = new RegExp(registrationPrefix + '(' + registrationPattern + ')(?![\\w-])', 'gi')
   const matches = Array.from(scanText(text).matchAll(pattern), match => normalizeRegistration(match[1])?.full)
   return [...new Set(matches.filter(Boolean))]
 }
@@ -43,7 +42,9 @@ function scanText(text) {
 
 function knownScanNumbers(text, isListed) {
   const pattern = new RegExp('(?:^|[^\\w-])(' + registrationPattern + ')(?![\\w-])', 'g')
-  const numbers = Array.from(scanText(text).matchAll(pattern), match => normalizeRegistration(match[1]))
+  // An establishment number can resemble a registration, including a listed one.
+  const candidates = scanText(text).replace(/\bEST(?:ABLISHMENT)?\.?\s*(?:NO\.?|NUMBER|#)?[\s:#]*\d+(?:-\d+)+/gi, ' ')
+  const numbers = Array.from(candidates.matchAll(pattern), match => normalizeRegistration(match[1]))
   return [...new Set(numbers.filter(number => number && isListed(number.primary)).map(number => number.full))]
 }
 
@@ -236,14 +237,21 @@ function startDisinfectantLookup() {
   byId('close-pathogen-dialog').addEventListener('click', () => pathogenDialog.close())
   pathogenDialog.addEventListener('close', () => pathogenTrigger?.focus({ preventScroll: true }))
 
-  const facilityReport = DisinfectantReport.connect({
-    byId, element, link, labelUrl, normalizeRegistration, getClaims, snapshotDate: checked,
-    openLookup(registration) {
-      showView('lookup-view')
-      registrationInput.value = registration
-      if (lists.length) form.requestSubmit()
+  function openLookup(registration) {
+    showView('lookup-view')
+    registrationInput.value = registration
+    if (!lists.length) return
+    form.requestSubmit()
+    const heading = lookupResults.querySelector('h2')
+    if (heading) {
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
       lookupResults.scrollIntoView({ block: 'start' })
-    },
+    }
+  }
+
+  const facilityReport = DisinfectantReport.connect({
+    byId, element, link, labelUrl, normalizeRegistration, getClaims, snapshotDate: checked, openLookup,
   })
 
   function showPathogen(trigger, title, rows) {
@@ -343,13 +351,23 @@ function startDisinfectantLookup() {
     const exact = normalizeRegistration(query)
     const products = list.products.filter(product => {
       if (healthcareFilter.checked && !includesHealthcare(product.sites)) return false
+      if (exact) return product.registration === exact.primary
       const searchText = [product.registration, product.name, product.ingredient, product.company].join(' ').toLowerCase()
-      return !query || searchText.includes(query) || product.registration === exact?.primary
+      return !query || searchText.includes(query)
     })
     const count = Math.min(products.length, browseLimit)
     byId('list-description').textContent = listNotes[list.id] + (list.updated ? ' EPA page updated ' + list.updated + '.' : '')
     byId('list-source').href = list.source
-    browseResults.replaceChildren(...products.slice(0, count).map(product => productCard(product, list)))
+    browseResults.replaceChildren(...products.slice(0, count).map(product => {
+      const card = productCard(product, list)
+      const open = element('button', 'Open product lookup', 'button')
+      open.type = 'button'
+      // Keep the bottle's distributor suffix when following an exact search.
+      open.dataset.openRegistration = exact?.full ?? product.registration
+      open.addEventListener('click', () => openLookup(open.dataset.openRegistration))
+      card.append(open)
+      return card
+    }))
     browseStatus.textContent = products.length ? 'Showing ' + count + ' of ' + products.length + ' EPA table entries.' : 'No entries match these filters.'
     showMore.hidden = count >= products.length
   }
@@ -485,6 +503,8 @@ function setupPhotoScan(byId, registrationInput, clearLookup, isListed) {
 
   async function readPhoto(file) {
     if (!file) return
+    clearLookup()
+    registrationInput.value = ''
     candidates.replaceChildren()
     preview.hidden = true
     preview.removeAttribute('src')

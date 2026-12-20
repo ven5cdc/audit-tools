@@ -463,7 +463,7 @@
     return `<div class="table-scroll" role="region" aria-label="Marker audit report" tabindex="0"><table id="results-table">
       <thead><tr><th scope="col">${groups[filters.group]}</th>${columns.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(row => `<tr><th scope="row">${html(row.name)}</th>
-        ${rowValues(row).map(value => `<td>${value}</td>`).join('')}<td class="rate-cell">${rateLabel(row.rate)}</td></tr>`).join('')}</tbody>
+        ${rowValues(row).map((value, index) => `<td data-label="${columns[index]}">${value}</td>`).join('')}<td class="rate-cell" data-label="Fully removed">${rateLabel(row.rate)}</td></tr>`).join('')}</tbody>
     </table></div>`
   }
 
@@ -495,9 +495,11 @@
         ${reportSelect('basis', 'Filter dates by', Object.entries(dates))}
         <div class="field"><label for="filter-from">Start date</label><input id="filter-from" type="date" data-filter="from" value="${html(filters.from)}" aria-describedby="report-date-help"></div>
         <div class="field"><label for="filter-to">End date</label><input id="filter-to" type="date" data-filter="to" value="${html(filters.to)}" aria-describedby="report-date-help"></div>
-        <p class="report-date-help" id="report-date-help">Start and end dates are included. ${filters.basis === 'assessed'
+        <div class="report-date-help"><p id="report-date-help">Start and end dates are included. ${filters.basis === 'assessed'
           ? 'Date assessed shows placements with a recorded result.'
           : 'Date placed shows when each marker was applied.'}</p>
+          <button type="button" class="subtle-action" data-action="clear-filters"${filters.facility || filters.area || filters.from || filters.to || filters.basis !== 'placed' ? '' : ' hidden'}>Clear filters</button>
+        </div>
       </section>
       ${invalid ? '<p class="alert" role="alert">Choose an end date on or after the start date.</p>' : ''}
       ${rows.length ? `<section class="report-metrics" aria-label="Results summary">
@@ -996,6 +998,11 @@
     if (!button || button.disabled || busy) return
     const { action, surface, id, outcome } = button.dataset
     switch (action) {
+      case 'clear-filters':
+        filters = { ...defaultFilters(), group: filters.group }
+        render()
+        main.querySelector('#filter-facility').focus({ preventScroll: true })
+        break
       case 'example': {
         const records = example ? null : exampleData()
         const readings = records ? atp.exampleReadings() : []

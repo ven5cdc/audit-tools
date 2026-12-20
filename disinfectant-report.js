@@ -46,6 +46,7 @@
         storageError = false
       } catch {
         storageError = true
+        saved = { facility: '', products: [] }
       }
     }
 
@@ -65,8 +66,10 @@
     const facilityRows = facility => saved.products.filter(row => facilityKey(row.facility) === facilityKey(facility))
     const facilityWards = facility => [...new Map(facilityRows(facility).flatMap(row => row.wards.map(ward => [wardValue(ward), ward]))).values()]
       .sort((a, b) => a.localeCompare(b))
+    const inWard = row => !activeWard || (activeWard === 'unassigned'
+      ? !row.wards.length : row.wards.some(ward => wardValue(ward) === activeWard))
     const reportRows = () => facilityRows(activeFacility)
-      .filter(row => !activeWard || (activeWard === 'unassigned' ? !row.wards.length : row.wards.some(ward => wardValue(ward) === activeWard)))
+      .filter(inWard)
       .sort((a, b) => a.name.localeCompare(b.name) || a.registration.localeCompare(b.registration, 'en', { numeric: true }))
 
     function choice(value, label) {
@@ -131,6 +134,7 @@
       report.replaceChildren()
       if (storageError) {
         report.append(element('p', 'This browser could not open the saved facility report.', 'disinfectant-error'))
+        return
       }
       if (!rows.length) {
         report.append(element('p', activeWard ? 'No products match this ward or area.' :
@@ -175,13 +179,15 @@
     }
 
     function fillEntry() {
-      const original = saved.products.find(row => matches(row, facilityField.value, editor.registration.full))
-      editor.original = original
       editor.loadedFacility = facilityKey(facilityField.value)
-      editor.wards = new Map((original?.wards ?? []).map(ward => [wardValue(ward), ward]))
+      const draft = editor.drafts.get(editor.loadedFacility)
+      const original = draft ? draft.original : saved.products.find(row => matches(row, facilityField.value, editor.registration.full))
+      editor.original = original
+      editor.wards = draft?.wards ?? new Map((original?.wards ?? []).map(ward => [wardValue(ward), ward]))
+      wardField.value = draft?.pendingWard ?? ''
       renderWardChoices()
-      nameField.value = original?.name ?? editor.defaultName
-      notesField.value = original?.notes ?? ''
+      nameField.value = draft?.name ?? original?.name ?? editor.defaultName
+      notesField.value = draft?.notes ?? original?.notes ?? ''
       byId('facility-product-title').textContent = original ? 'Edit facility report entry' : 'Add to facility report'
       byId('remove-facility-product').hidden = !original
     }
@@ -192,7 +198,7 @@
         status.textContent = 'This browser could not open the facility report.'
         return
       }
-      editor = { registration, defaultName: name, trigger }
+      editor = { registration, defaultName: name, trigger, drafts: new Map() }
       form.reset()
       editorError.textContent = ''
       facilityField.readOnly = Boolean(row)
@@ -220,7 +226,7 @@
       try {
         const success = await update(current => {
           const index = current.products.findIndex(row => matches(row, facility, registration.full))
-          if (JSON.stringify(current.products[index]) !== JSON.stringify(original)) return false
+          if ((remove && index < 0) || JSON.stringify(current.products[index]) !== JSON.stringify(original)) return false
           if (remove) {
             current.products.splice(index, 1)
           } else {
@@ -233,11 +239,12 @@
           return true
         })
         if (!success) {
-          fillEntry()
-          editorError.textContent = 'The entry changed in another tab. Review the latest wards and notes and try again.'
+          render()
+          editorError.textContent = 'Another tab changed this entry. Your edits are still here. Copy anything you need, then cancel and reopen the entry to review the saved version.'
           return
         }
-        if (facilityKey(activeFacility) !== facilityKey(facility)) activeWard = ''
+        if (facilityKey(activeFacility) !== facilityKey(facility) ||
+          (!remove && byId('facility-report-view').hidden && !inWard({ wards }))) activeWard = ''
         activeFacility = facility
         storageError = false
         dialog.close()
@@ -257,19 +264,21 @@
     }
 
     function refreshEditorFacility() {
-      if (editor.loadedFacility === facilityKey(facilityField.value)) return
+      const next = facilityKey(facilityField.value)
+      if (editor.loadedFacility === next) return
       editorError.textContent = ''
-      const name = nameField.value
-      const notes = notesField.value
-      const nameChanged = name !== (editor.original?.name ?? editor.defaultName)
-      const notesChanged = notes !== (editor.original?.notes ?? '')
-      if (editor.loadedFacility) wardField.value = ''
-      fillEntry()
-      if (nameChanged) nameField.value = name
-      if (notesChanged) {
-        const otherNotes = notesField.value
-        notesField.value = otherNotes && otherNotes !== notes && notes ? otherNotes + '\n\n' + notes : notes || otherNotes
+      // Drafts live only in this dialog. Never merge two facilities' notes.
+      const draft = {
+        name: nameField.value, notes: notesField.value, wards: editor.wards,
+        pendingWard: wardField.value, original: editor.original,
       }
+      editor.drafts.set(editor.loadedFacility, draft)
+      if (!editor.loadedFacility && !editor.drafts.has(next)
+        && !saved.products.some(row => matches(row, next, editor.registration.full))) {
+        editor.drafts.set(next, draft)
+        editor.drafts.delete('')
+      }
+      fillEntry()
     }
     facilityField.addEventListener('change', refreshEditorFacility)
     byId('add-report-ward').addEventListener('click', () => {
@@ -296,6 +305,7 @@
     })
     dialog.addEventListener('close', () => {
       const target = editor.trigger?.isConnected ? editor.trigger : selector
+      editor.drafts.clear()
       target.focus({ preventScroll: true })
     })
     selector.addEventListener('change', () => {

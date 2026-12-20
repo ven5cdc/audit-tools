@@ -19,6 +19,9 @@
 .isolation-scenario { display: grid; gap: 6px; }
 .isolation-scenario + .isolation-scenario { padding-top: 10px; border-top: 1px solid var(--border); }
 .isolation-scenario h4 { margin: 0; font-size: 14px; line-height: 1.35; }
+.isolation-scenario.isolation-match { border-left: 3px solid var(--purple); padding-left: 10px; }
+.isolation-type[aria-current="true"] { outline: 2px solid currentColor; outline-offset: -1px; }
+#isolation-show-all-types { margin-block: 10px; min-height: 44px; white-space: normal; }
 .isolation-types { display: flex; flex-wrap: wrap; gap: 4px; }
 .isolation-type { display: inline-block; padding: 3px 8px; border-radius: 7px; background: #f0eff3; color: #474550; font-size: 12px; font-weight: 750; }
 .isolation-type-contact { background: var(--amber-bg); color: var(--amber); }

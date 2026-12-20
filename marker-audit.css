@@ -148,7 +148,8 @@ main:focus { outline: none; }
 .blank .button { margin-top: 5px; }
 
 .report-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 15px; }
-.report-date-help { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.report-date-help { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.report-date-help .subtle-action { min-height: 44px; padding-inline: 8px; color: var(--green-dark); font-weight: 700; }
 #assessment-dialog .field { margin-top: 12px; }
 #assessment-error { color: var(--rust); }
 .report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin-top: 13px; }
@@ -239,7 +240,8 @@ dialog p { margin-top: 7px; color: var(--muted); overflow-wrap: anywhere; }
   .queue-search { flex: 1 1 154px; }
   .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
   .report-metrics { gap: 6px; }
-  .stat { padding: 9px; }
+  .stat { min-width: 0; padding: 8px; overflow-wrap: anywhere; }
+  .stat > strong { font-size: clamp(20px, 6vw, 26px); }
   .stat > span, .stat p { font-size: 11px; }
 }
 
@@ -255,4 +257,35 @@ dialog p { margin-top: 7px; color: var(--muted); overflow-wrap: anywhere; }
   .page-heading { flex-wrap: wrap; }
   .surface-button { padding-inline: 6px; }
   .atp-form > .placement-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Keep a single table for reporting, with the group and its rate together on narrow screens. */
+@media screen and (max-width: 1020px) {
+  .report-results table, .report-results tbody { display: block; }
+  .report-results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .report-results tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 9px 12px;
+    padding: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .report-results tbody th:first-child, .report-results tbody td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+    font-size: 14px;
+  }
+  .report-results tbody th:first-child { grid-area: 1 / 1; font-size: 15px; align-self: center; }
+  .report-results td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .report-results tbody .rate-cell, .atp-readings tbody td:last-child {
+    grid-area: 1 / 2;
+    justify-self: end;
+    text-align: right;
+  }
+  .report-results tbody .rate-cell { background: var(--mint); border-radius: 8px; padding: 6px 10px; font-size: 18px; }
+  .atp-readings tbody .subtle-action { min-height: 44px; padding-inline: 12px; }
 }

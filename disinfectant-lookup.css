@@ -86,6 +86,8 @@
 .facility-report-notes p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .disinfectant-product { min-width: 0; display: grid; align-content: start; gap: 11px; }
 .disinfectant-product h3 { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.disinfectant-product > [data-open-registration] { justify-self: start; min-height: 44px; }
+.facility-print-heading, .facility-report-notes, .ward-choice, .disinfectant-status { overflow-wrap: anywhere; }
 .disinfectant-claim { color: var(--purple-dark); font-size: 13px; font-weight: 700; }
 .contact-times { display: grid; gap: 6px; padding: 10px 12px; border-radius: 9px; background: var(--lavender); }
 .contact-times h4 { margin: 0; font-size: 13px; }
@@ -104,6 +106,9 @@
 .label-resources ul { margin: 10px 0; padding-inline-start: 20px; }
 #show-more { margin-top: 12px; }
 @media (max-width: 650px) {
+  .disinfectant-search .button, .facility-card-actions .button, .scan-actions .button { white-space: normal; min-height: 44px; }
+  .lookup-dialog-heading h2 { font-size: 19px; overflow-wrap: anywhere; }
+  .facility-card-actions a, .product-links a { display: inline-flex; align-items: center; min-height: 40px; }
   .disinfectant-filters, .disinfectant-grid { grid-template-columns: minmax(0, 1fr); }
   .disinfectant-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .disinfectant-views .button { min-height: 44px; padding-inline: 6px; white-space: normal; }
