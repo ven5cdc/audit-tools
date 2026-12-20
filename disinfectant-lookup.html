@@ -7,12 +7,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>EPA Disinfectant Lookup | Infection Prevention Tools</title>
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./disinfectant-lookup.css?v=8">
+  <link rel="stylesheet" href="./disinfectant-lookup.css?v=9">
   <script defer src="./vendor/jszip.min.js"></script>
   <script defer src="./xlsx.js?v=6"></script>
   <script defer src="./disinfectant-data.js"></script>
   <script defer src="./disinfectant-report.js?v=5"></script>
-  <script defer src="./disinfectant-lookup.js?v=6"></script>
+  <script defer src="./disinfectant-reader.js?v=1"></script>
+  <script defer src="./disinfectant-scanner.js?v=1"></script>
+  <script defer src="./disinfectant-lookup.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to lookup</a>
@@ -45,7 +47,7 @@
         <div class="disinfectant-search">
           <input id="registration" name="registration" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="12345-12" maxlength="48" aria-describedby="registration-help registration-error">
           <button class="button primary" type="submit">Look up</button>
-          <button class="button" type="button" id="scan-toggle" aria-expanded="false" aria-controls="photo-scan">
+          <button class="button" type="button" id="scan-toggle" aria-haspopup="dialog" aria-controls="photo-scan">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 6h4l2-2h4l2 2h4v13H4z"/><circle cx="12" cy="12.5" r="3"/>
             </svg>
@@ -54,27 +56,6 @@
         </div>
         <p class="disinfectant-error" id="registration-error" role="alert"></p>
 
-        <section id="photo-scan" class="photo-scan-panel" aria-labelledby="scan-title" hidden>
-          <h2 id="scan-title">Photograph the EPA Reg. No.</h2>
-          <p class="disinfectant-help">Fill the frame with <strong>EPA Reg. No.</strong> and all the digits next to it. Hold the camera level with the label and avoid glare. The app reads the photo on this device.</p>
-          <div class="scan-actions">
-            <label class="button scan-file">Take photo
-              <input type="file" id="label-camera" accept="image/*" capture="environment">
-            </label>
-            <label class="button scan-file">Choose photo
-              <input type="file" id="label-file" accept="image/*">
-            </label>
-            <button class="button" type="button" id="scan-manual">Type number</button>
-          </div>
-          <div class="scan-review">
-            <img id="scan-preview" alt="Selected disinfectant label" hidden>
-            <div>
-              <p id="scan-status" class="disinfectant-help" role="status"></p>
-              <progress id="scan-progress" max="1" aria-label="Label scan progress" hidden></progress>
-              <div id="scan-options" class="scan-actions"></div>
-            </div>
-          </div>
-        </section>
         <noscript>Enable JavaScript to search the lists and scan labels. The EPA and CDC source links below work without JavaScript.</noscript>
       </form>
       <p id="lookup-status" class="disinfectant-status" role="status"></p>
@@ -139,6 +120,51 @@
       <p id="data-date" class="disinfectant-help"></p>
     </aside>
   </main>
+  <dialog class="lookup-dialog" id="photo-scan" aria-labelledby="scan-title">
+    <header class="lookup-dialog-heading">
+      <h2 id="scan-title">Scan a label</h2>
+      <button type="button" class="button" id="scan-close" aria-label="Close scanner">Close</button>
+    </header>
+    <p class="disinfectant-help" id="scan-hint">Find <strong>EPA Reg. No.</strong> and fill the guide with that line, including the last digit. Keep EPA Est. No. outside the guide.</p>
+    <div id="scan-example" aria-label="Example registration line">
+      <span>Example</span><strong>EPA Reg. No. 12345-12-678</strong>
+    </div>
+    <div id="scan-frame" hidden>
+      <video id="scan-video" muted playsinline aria-label="Live camera preview"></video>
+      <canvas id="scan-position" width="960" height="720" tabindex="0" aria-label="Move photo with your finger or the arrow keys" hidden></canvas>
+      <div class="scan-guide" aria-hidden="true"></div>
+    </div>
+    <label id="scan-scale" hidden>Zoom
+      <input type="range" id="scan-zoom" min="1" max="16" step=".1" value="1">
+    </label>
+    <div id="scan-preview" hidden></div>
+    <p id="scan-quality" role="status"></p>
+    <p id="scan-status" role="status"></p>
+    <progress id="scan-progress" aria-label="Reading the registration number" hidden></progress>
+    <div id="scan-options" hidden>
+      <div class="scan-result">
+        <span>Possible EPA registration</span>
+        <strong id="scan-number"></strong>
+        <p id="scan-product"></p>
+        <p id="scan-source"></p>
+      </div>
+      <label class="scan-confirm"><input type="checkbox" id="scan-verified">I checked every number group against the bottle, including any final group.</label>
+      <button type="button" class="button primary" id="scan-accept" disabled>Confirm and look up</button>
+    </div>
+    <button type="button" class="button primary" id="scan-capture" hidden>Read framed line</button>
+    <div class="scan-actions">
+      <button type="button" class="button" id="scan-reframe" hidden>Adjust frame</button>
+      <button type="button" class="button primary" id="scan-start">Open camera</button>
+      <label class="button scan-file" id="scan-native" hidden>Take photo
+        <input type="file" id="label-camera" accept="image/*" capture="environment">
+      </label>
+      <label class="button scan-file" id="scan-choose">Choose photo
+        <input type="file" id="label-file" accept="image/*">
+      </label>
+      <button class="button" type="button" id="scan-manual">Type number</button>
+    </div>
+    <p class="disinfectant-help scan-local">Photos are read on this device and discarded when you close the scanner.</p>
+  </dialog>
   <dialog class="lookup-dialog" id="pathogen-dialog" aria-labelledby="pathogen-dialog-title">
     <header class="lookup-dialog-heading">
       <h2 id="pathogen-dialog-title"></h2>

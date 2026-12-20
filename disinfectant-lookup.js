@@ -30,24 +30,6 @@ function normalizeRegistration(text) {
   return { full: parts.join('-'), primary: parts.slice(0, 2).join('-'), distributor: parts[2] || '' }
 }
 
-function scanRegistrationNumbers(text) {
-  const pattern = new RegExp(registrationPrefix + '(' + registrationPattern + ')(?![\\w-])', 'gi')
-  const matches = Array.from(scanText(text).matchAll(pattern), match => normalizeRegistration(match[1])?.full)
-  return [...new Set(matches.filter(Boolean))]
-}
-
-function scanText(text) {
-  return normalizeDashes(text.normalize('NFKC')).replace(/\s*-\s*/g, '-')
-}
-
-function knownScanNumbers(text, isListed) {
-  const pattern = new RegExp('(?:^|[^\\w-])(' + registrationPattern + ')(?![\\w-])', 'g')
-  // An establishment number can resemble a registration, including a listed one.
-  const candidates = scanText(text).replace(/\bEST(?:ABLISHMENT)?\.?\s*(?:NO\.?|NUMBER|#)?[\s:#]*\d+(?:-\d+)+/gi, ' ')
-  const numbers = Array.from(candidates.matchAll(pattern), match => normalizeRegistration(match[1]))
-  return [...new Set(numbers.filter(number => number && isListed(number.primary)).map(number => number.full))]
-}
-
 function contactTime(value) {
   const time = String(value ?? '').trim()
   if (!time || /^(?:n[/.]?a\.?|none|not applicable|[-–—])$/i.test(time)) return 'No time listed'
@@ -409,199 +391,20 @@ function startDisinfectantLookup() {
     byId('scan-toggle').disabled = true
     return
   }
-  setupPhotoScan(byId, registrationInput, clearLookup, primary => byRegistration.has(primary))
-}
-
-let ocrLibrary
-function loadOcrLibrary() {
-  if (!ocrLibrary) {
-    ocrLibrary = new Promise((resolve, reject) => {
-      const script = element('script')
-      script.src = './vendor/ocr/tesseract.min.js'
-      function retry(error) {
-        script.remove()
-        ocrLibrary = null
-        reject(new Error(error))
-      }
-      script.onload = () => {
-        if (window.Tesseract) resolve(window.Tesseract)
-        else retry('The scanner could not start. Try again or type the registration number.')
-      }
-      script.onerror = () => retry('The scanner files could not load. Try again or type the registration number.')
-      document.head.append(script)
-    })
+  const scanToggle = byId('scan-toggle')
+  if (!window.isSecureContext || !window.Worker || !window.WebAssembly ||
+      typeof DisinfectantReader === 'undefined' || typeof DisinfectantScanner === 'undefined') {
+    scanToggle.disabled = true
+    scanToggle.title = 'Scanning needs HTTPS and a browser with on-device text recognition.'
+    return
   }
-  return ocrLibrary
-}
-
-async function photoCanvas(file) {
-  const url = URL.createObjectURL(file)
-  try {
-    const image = new Image()
-    await new Promise((resolve, reject) => {
-      image.onload = resolve
-      image.onerror = () => reject(new Error('This browser could not open the photo. Take a new photo or choose a JPG or PNG.'))
-      image.src = url
-    })
-    const scale = Math.min(1, 2000 / Math.max(image.naturalWidth, image.naturalHeight))
-    const canvas = element('canvas')
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-    const context = canvas.getContext('2d', { alpha: false })
-    context.fillStyle = '#fff'
-    context.fillRect(0, 0, canvas.width, canvas.height)
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
-    return canvas
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
-
-function setupPhotoScan(byId, registrationInput, clearLookup, isListed) {
-  const toggle = byId('scan-toggle')
-  const panel = byId('photo-scan')
-  const status = byId('scan-status')
-  const candidates = byId('scan-options')
-  const photoInputs = [byId('label-camera'), byId('label-file')]
-  const progress = byId('scan-progress')
-  const preview = byId('scan-preview')
-  const supported = ['http:', 'https:'].includes(location.protocol) && 'Worker' in window && 'WebAssembly' in window
-
-  function showPanel(show) {
-    panel.hidden = !show
-    toggle.setAttribute('aria-expanded', String(show))
-  }
-
-  toggle.addEventListener('click', () => {
-    showPanel(panel.hidden)
-    if (!supported) {
-      photoInputs.forEach(input => { input.disabled = true })
-      status.textContent = 'Photo scanning needs the hosted page or a local web server in a browser that supports it. You can enter the number above.'
-    }
-  })
-  byId('scan-manual').addEventListener('click', () => {
-    showPanel(false)
-    registrationInput.focus()
-  })
-
-  function showCandidates(numbers, exact) {
-    status.textContent = exact ? 'Check that the number matches the bottle, then tap Look up.' :
-      'Possible match found. Check that it is the number next to EPA Reg. No. before you look it up.'
-    for (const number of numbers) {
-      const button = element('button', 'Look up ' + number, 'button primary')
-      button.type = 'button'
-      button.addEventListener('click', () => {
-        clearLookup()
-        registrationInput.value = number
-        showPanel(false)
-        registrationInput.form.requestSubmit()
-        byId('lookup-results').scrollIntoView({ block: 'start' })
-      })
-      candidates.append(button)
-    }
-  }
-
-  async function readPhoto(file) {
-    if (!file) return
-    clearLookup()
-    registrationInput.value = ''
-    candidates.replaceChildren()
-    preview.hidden = true
-    preview.removeAttribute('src')
-    if (file.size > 25 * 1024 * 1024 || (file.type && !file.type.startsWith('image/'))) {
-      status.textContent = 'Choose an image under 25 MB or type the registration number.'
-      return
-    }
-    photoInputs.forEach(input => { input.disabled = true })
-    status.textContent = 'Photo received. Opening the image…'
-    progress.hidden = false
-    progress.removeAttribute('value')
-    let worker
-    let stopped = false
-    let timeoutId
-    let fail
-    try {
-      const deadline = new Promise((resolve, reject) => {
-        fail = reject
-        timeoutId = setTimeout(() => reject(new Error('The scan timed out. Try a closer photo or type the registration number.')), 55000)
-      })
-      async function recognize() {
-        const canvas = await photoCanvas(file)
-        if (stopped) return
-        preview.src = canvas.toDataURL('image/jpeg', .7)
-        preview.hidden = false
-        status.textContent = 'Starting the scanner. The first scan can take a moment…'
-        const engine = await loadOcrLibrary()
-        if (stopped) return
-        const engineFiles = new URL('./vendor/ocr/', location.href)
-        const activeWorker = await engine.createWorker('eng', engine.OEM.LSTM_ONLY, {
-          workerPath: new URL('worker.min.js', engineFiles).href,
-          workerBlobURL: false,
-          corePath: new URL('tesseract-core-lstm.wasm.js', engineFiles).href,
-          langPath: engineFiles.href.replace(/\/$/, ''),
-          cacheMethod: 'none',
-          errorHandler: () => fail(new Error('The scanner could not read this photo. Try another photo or type the registration number.')),
-          logger: message => {
-            if (!stopped && message.status === 'recognizing text') {
-              status.textContent = 'Reading the label on this device…'
-              progress.value = message.progress
-            }
-          },
-        })
-        if (stopped) {
-          await activeWorker.terminate()
-          return
-        }
-        worker = activeWorker
-        await worker.setParameters({ tessedit_pageseg_mode: engine.PSM.SPARSE_TEXT })
-        const first = (await worker.recognize(canvas)).data.text
-        if (stopped) return
-        const firstMatches = scanRegistrationNumbers(first)
-        if (firstMatches.length) return { numbers: firstMatches, exact: true }
-
-        status.textContent = 'Checking the fine print again…'
-        progress.removeAttribute('value')
-        const contrast = element('canvas')
-        contrast.width = canvas.width
-        contrast.height = canvas.height
-        const context = contrast.getContext('2d')
-        context.filter = 'grayscale(1) contrast(1.5)'
-        context.drawImage(canvas, 0, 0)
-        await worker.setParameters({ tessedit_pageseg_mode: engine.PSM.SINGLE_BLOCK })
-        const second = (await worker.recognize(contrast)).data.text
-        const secondMatches = scanRegistrationNumbers(second)
-        return secondMatches.length ? { numbers: secondMatches, exact: true } :
-          { numbers: knownScanNumbers(first + '\n' + second, isListed), exact: false }
-      }
-      const result = await Promise.race([recognize(), deadline])
-      if (result?.numbers.length) {
-        showCandidates(result.numbers, result.exact)
-      } else {
-        status.textContent = 'Could not find the EPA Reg. No. Retake a close-up of the number or tap Type number.'
-      }
-    } catch (error) {
-      status.textContent = error instanceof Error ? error.message :
-        'The scan could not finish. Try another photo or type the registration number.'
-    } finally {
-      stopped = true
-      clearTimeout(timeoutId)
-      progress.hidden = true
-      photoInputs.forEach(input => { input.disabled = false })
-      if (worker) void worker.terminate().catch(() => {})
-    }
-  }
-
-  photoInputs.forEach(input => {
-    input.addEventListener('cancel', () => {
-      if (!candidates.childElementCount) {
-        status.textContent = 'Choose a photo to scan or tap Type number.'
-      }
-    })
-    input.addEventListener('change', () => {
-      const [file] = input.files
-      input.value = ''
-      void readPhoto(file)
-    })
+  DisinfectantScanner.connect({
+    byId, registrationInput, clearLookup, openLookup, checked,
+    findProduct(primary) {
+      const matches = byRegistration.get(primary)
+      if (!matches?.length) return null
+      return (matches.find(({ list }) => list.id === 'N') ?? matches[0]).product.name || 'Name unavailable'
+    },
   })
 }
 

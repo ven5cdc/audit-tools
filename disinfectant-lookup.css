@@ -23,17 +23,40 @@
 }
 .disinfectant-search input { flex: 1 1 220px; }
 .disinfectant-error { color: #a02f42; margin-top: 7px; font-weight: 600; }
-.disinfectant-error:empty, .disinfectant-status:empty, #scan-status:empty, #scan-options:empty { display: none; }
-.photo-scan-panel { border-top: 1px solid var(--border); margin-top: 17px; padding-top: 15px; }
-.photo-scan-panel h2, .label-resources h2 { font-size: 19px; margin-bottom: 4px; }
+.disinfectant-error:empty, .disinfectant-status:empty, #scan-status:empty, #scan-quality:empty { display: none; }
+.label-resources h2 { font-size: 19px; margin-bottom: 4px; }
 .scan-file { position: relative; overflow: hidden; }
 .scan-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .scan-file:focus-within { outline: 3px solid #8d72c7; outline-offset: 2px; }
 .scan-file:has(input:disabled) { opacity: .55; }
-.scan-review { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; margin-top: 9px; }
-.scan-review > div { flex: 1 1 180px; min-width: 0; }
-.scan-review img { width: min(160px, 42vw); max-height: 115px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; }
-#scan-progress { display: block; margin-top: 5px; width: min(100%, 250px); accent-color: var(--purple); }
+#photo-scan { width: min(540px, calc(100vw - 20px)); max-height: 94dvh; overscroll-behavior: contain; }
+#photo-scan .lookup-dialog-heading { align-items: center; }
+#photo-scan h2 { font-size: 21px; }
+#photo-scan .button { min-height: 46px; white-space: normal; }
+#photo-scan .scan-actions > * { flex: 1 1 110px; }
+#photo-scan .scan-local { font-size: 12px; margin-top: 13px; }
+#scan-example, .scan-result { padding: 14px; border-radius: 12px; margin-block: 14px 6px; }
+#scan-example { display: grid; justify-items: center; gap: 5px; background: var(--lavender); color: var(--purple-dark); }
+#scan-example strong { font-size: clamp(14px, 4.3vw, 20px); padding: 6px; border: 2px dashed #a795da; border-radius: 6px; }
+#scan-example span, .scan-result span { font-size: 12px; font-weight: 700; }
+#scan-frame { position: relative; aspect-ratio: 4/3; margin-top: 10px; overflow: hidden; border-radius: 12px; background: #161629; }
+#scan-frame video, #scan-position { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#scan-position { touch-action: none; cursor: move; }
+#scan-position:focus-visible { outline-offset: -4px; }
+.scan-guide { position: absolute; inset: 40% 4%; border: 2px solid #86ffd9; box-shadow: 0 0 0 999px #0e0a2373, inset 0 0 0 1px #15284399; border-radius: 7px; pointer-events: none; }
+#scan-scale { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 650; }
+#scan-zoom { flex: 1; min-width: 0; height: 44px; accent-color: var(--purple); }
+#scan-preview canvas { display: block; width: 100%; max-height: 175px; object-fit: contain; border-radius: 7px; border: 1px solid var(--border); }
+#scan-status, #scan-quality { margin-top: 10px; font-size: 14px; }
+#scan-quality { color: var(--amber); background: var(--amber-bg); padding: 9px 11px; border-radius: 8px; }
+#scan-progress { display: block; margin-top: 8px; width: 100%; accent-color: var(--purple); }
+.scan-result { background: var(--lavender); overflow-wrap: anywhere; }
+#scan-number { display: block; font-size: clamp(20px, 6vw, 28px); color: var(--purple-dark); font-variant-numeric: tabular-nums; }
+#scan-product { font-size: 14px; font-weight: 650; }
+#scan-source { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.scan-confirm { display: flex; align-items: center; gap: 9px; padding: 12px 0; cursor: pointer; font-size: 14px; }
+#scan-verified { width: 22px; height: 22px; margin: 0; flex-shrink: 0; accent-color: var(--purple); }
+#scan-capture, #scan-accept { width: 100%; margin-top: 8px; }
 .disinfectant-filters, .disinfectant-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .disinfectant-filters input, .disinfectant-filters select { width: 100%; }
 .healthcare-filter { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 12px 0; }
@@ -114,9 +137,10 @@
   .disinfectant-views .button { min-height: 44px; padding-inline: 6px; white-space: normal; }
   .disinfectant-search input { flex-basis: 100%; }
   .disinfectant-search .button { flex: 1; }
-  .photo-scan-panel > .scan-actions, .facility-report-actions .scan-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #photo-scan > .scan-actions, .facility-report-actions .scan-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facility-report-actions .scan-actions { width: 100%; }
-  #scan-manual { justify-self: start; padding-inline: 0; border: 0; color: var(--purple-dark); text-decoration: underline; }
+  #scan-manual { color: var(--purple-dark); }
+  #scan-reframe[hidden] ~ #scan-manual { grid-column: 1 / -1; }
 }
 @media print {
   body:has(#facility-report-view:not([hidden])) :is(.topbar, .skip, .disinfectant-head, .disinfectant-views, #facility-report-status, .label-resources, .facility-report-actions, .facility-card-actions, #facility-report-view > .disinfectant-panel > p) { display: none; }
