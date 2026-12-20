@@ -16,7 +16,19 @@ The [Isolation Precautions Lookup](isolation-guidelines.html) summarizes selecte
 2. In the repository, open **Settings → Pages**. Select **Deploy from a branch**, choose your publishing branch (usually `main`) and **/ (root)**, then save.
 3. When the deployment finishes, open the URL shown under **Settings → Pages**.
 
-The site is static and uses relative paths. It needs no build, login, database, or external script service. [GitHub Pages publishing documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+The site is static and uses relative paths. The tools work without a build step, login, database or access to Google Analytics. [GitHub Pages publishing documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+### Tool opening counts
+
+The four public tool pages each request one Google Analytics 4 page view when first visible. The directory is excluded. Opening a bookmark or refreshing a tool counts as another view. Switching tabs inside a tool, changing audit modes and creating reports do not add views. Blockers, brief visits and privacy settings can reduce counts.
+
+In [Pages and screens](https://support.google.com/analytics/answer/12926732?hl=en), choose the date range, group by **Page title and screen class** and use **Views** for Hand Hygiene Audit, Environmental Cleaning Audit, EPA Disinfectant Lookup and Isolation Precautions Lookup. Report these as recorded openings. They cannot establish unique users, facilities or completed audits.
+
+The footer on every page has an **Exclude this browser from future counts** option. The choice is stored locally until reversed or site data is cleared. Global Privacy Control, Do Not Track, disabled local storage and browser automation suppress the tag. Local copies and previews never load it.
+
+Only a short-lived helper document loads the Google tag. It uses a fixed tool address and title, omits the referrer, disables advertising features and requests session cookies scoped to the helper. It attempts to erase those cookies on cleanup. Google receives browser and network details and stores analytics data under its policies and property settings. Audit data, photos, notes, query strings and search inputs are excluded from the configured event. The helper is on the same origin and is not a security boundary for browser data.
+
+Before deploying, confirm the [Google Analytics terms](https://marketingplatform.google.com/about/analytics/terms/us/), applicable notice and consent requirements and organizational approval for default-on collection. Keep Enhanced measurement and advertising features off in this web stream. If prior consent is required, do not deploy the opt-out configuration.
 
 ### Refresh the EPA lookup data
 
