@@ -335,9 +335,13 @@
       filters.facility = ''
       filters.area = ''
     }
+    // Keep historical wards in scope, but clear a selection that no longer exists.
+    const areas = reportAreas()
+    if (filters.area && !areas.some(([key]) => key === filters.area)) filters.area = ''
     const invalid = filters.from && filters.to && filters.from > filters.to
     const rows = invalid ? [] : reportRows()
     const availableGroups = ['area', 'facility', 'role', ...(filters.metric === 'hygiene' ? ['moment'] : ['precaution', 'check'])]
+    const successLabel = filters.metric === 'hygiene' ? 'Performed' : 'Met'
     const rate = new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
     return `
       ${pageHead('Reports', 'Compare audit results across facilities, wards, and areas.',
@@ -355,7 +359,7 @@
           ${selectField('metric', 'Measure', Object.entries(metrics), filters.metric)}
           ${selectField('group', 'Group by', availableGroups.map(value => [value, dimensions[value]]), filters.group)}
           ${selectField('facility', 'Facility', facilityOptions(facilities), filters.facility, 'All facilities')}
-          ${selectField('area', 'Ward or area', reportAreas(), filters.area, 'All wards and areas')}
+          ${selectField('area', 'Ward or area', areas, filters.area, 'All wards and areas')}
           <label class="field"><span>From</span><input type="date" id="from" value="${escape(filters.from)}"></label>
           <label class="field"><span>Through</span><input type="date" id="to" value="${escape(filters.to)}"></label>
         </div>
@@ -368,7 +372,7 @@
           <div class="table-scroll" tabindex="0" role="region" aria-label="Audit results">
             <table id="results-table">
               <thead><tr><th scope="col">${dimensions[filters.group]}</th><th scope="col" class="numeric">Verified headcount</th>
-              <th scope="col" class="numeric">Assessed opportunities</th><th scope="col" class="numeric">${filters.metric === 'hygiene' ? 'Performed' : 'Met'}</th>
+              <th scope="col" class="numeric">Assessed opportunities</th><th scope="col" class="numeric">${successLabel}</th>
               <th scope="col" class="numeric">Rate</th></tr></thead>
               <tbody>${rows.map(row => `<tr><th scope="row">${escape(row.name)}</th>
                 <td class="numeric">${row.people ?? '—'}</td><td class="numeric">${row.total}</td><td class="numeric">${row.met}</td>
@@ -376,7 +380,20 @@
               </tr>`).join('')}</tbody>
             </table>
           </div>
-          <p class="report-legend">Headcounts are optional. A dash means there is no verified count for the group. The table shows the largest verified headcount from one location in a round. A tally applies when the group includes every assessed opportunity it covers. ${['moment', 'precaution'].includes(filters.group)
+          <ul class="report-list" role="list" aria-label="Audit results">
+            ${rows.map(row => `<li>
+              <div class="report-item-heading">
+                <h3>${escape(row.name)}</h3>
+                <div class="report-item-rate"><span>Rate</span><strong>${rate.format(row.rate)}</strong></div>
+              </div>
+              <dl class="report-item-counts">
+                <div><dt>Assessed</dt><dd>${row.total}</dd></div>
+                <div><dt>${successLabel}</dt><dd>${row.met}</dd></div>
+                <div><dt>Headcount</dt><dd>${row.people ?? '—'}</dd></div>
+              </dl>
+            </li>`).join('')}
+          </ul>
+          <p class="report-legend">Headcounts are optional. A dash means there is no verified count for the group. Reports show the largest verified headcount from one location in a round. A tally applies when the group includes every assessed opportunity it covers. ${['moment', 'precaution'].includes(filters.group)
             ? 'One opportunity can qualify for multiple rows. '
             : ''}Rates use assessed opportunities only.</p>`
           : `<div class="report-empty"><div class="empty"><strong>No results to display</strong>${invalid ? 'Adjust the report date range.' : 'Log an observation or adjust the report filters.'}</div></div>`}
@@ -438,8 +455,45 @@
       </div>`
   }
 
-  function render() {
+  function editedLists() {
+    return [...main.querySelectorAll('#options-form textarea')]
+      .filter(field => field.value !== field.defaultValue || field.validity.customError)
+  }
+
+  function restoreListEdit(previous) {
+    const field = document.getElementById(previous.id)
+    if (field.value === previous.value) return
+    const saved = field.defaultValue
+    field.value = previous.value
+    field.setSelectionRange(previous.selectionStart, previous.selectionEnd, previous.selectionDirection)
+    field.scrollTop = previous.scrollTop
+    if (saved === previous.defaultValue) return
+
+    // Keep the original baseline until the user resolves a same-list conflict.
+    field.defaultValue = previous.defaultValue
+    field.setCustomValidity('Choose which version of this list to use.')
+    const warning = document.createElement('div')
+    warning.className = 'list-conflict'
+    warning.innerHTML = `<p role="alert">This list changed in another tab. Your edits are still above.</p>
+      <details><summary>View saved list</summary><p>${escape(saved || 'Empty list')}</p></details>
+      <button type="button" class="link-button">Use saved list</button>
+      <button type="button" class="link-button">Keep my edits</button>`
+    const [useSaved, keepEdits] = warning.querySelectorAll('button')
+    function resolve(useLatest) {
+      field.defaultValue = saved
+      if (useLatest) field.value = saved
+      field.setCustomValidity('')
+      warning.remove()
+      field.focus()
+    }
+    useSaved.addEventListener('click', () => resolve(true))
+    keepEdits.addEventListener('click', () => resolve(false))
+    field.after(warning)
+  }
+
+  function render({ resetLists = false } = {}) {
     const current = page()
+    const edits = current === 'settings' && !resetLists ? editedLists() : []
     if (!state().settings.roles.includes(selectedRole)) selectedRole = ''
     if (!isOtherRole(selectedRole) || !roleAvailable(state().settings, selectedRole, selectedOtherRole)) selectedOtherRole = ''
     const focusedId = main.contains(document.activeElement) ? document.activeElement.id : ''
@@ -454,6 +508,7 @@
     }
     main.innerHTML = (storageError && !demo ? `<p class="notice warning" role="alert">${icon('info')}${storageError}</p>` : '')
       + { audit, reports, settings: settingsPage }[current]()
+    edits.forEach(restoreListEdit)
     if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true })
   }
 
@@ -702,7 +757,7 @@
       })
   }
 
-  function editHeadcounts(requestedLocation) {
+  function editHeadcounts() {
     const { round: session, settings, observations, headcounts } = state()
     const rounds = new Map()
     const locations = new Map()
@@ -718,19 +773,95 @@
       const facility = facilityById(settings, entry.facilityId)
       return [id, `Round ${rounds.get(entry.roundId)} · ${entry.date} · ${areaLabel(entry.area, facility?.name)}`]
     }).reverse()
-    const preferred = requestedLocation ?? roundLocationKey({ ...session, roundId: session.id })
-    const selected = locations.has(preferred) ? preferred : choices[0][0]
-    const records = locations.get(selected)
-    const originalIds = records.map(entry => entry.id)
-    const scopes = [...assessedScopes(records).values()].map((scope, index) => ({ ...scope, field: `headcount-${index}` }))
+    const preferred = roundLocationKey({ ...session, roundId: session.id })
+    let selected = locations.has(preferred) ? preferred : choices[0][0]
+    let scopes
     const confirmed = new Map(headcounts.map(item => [headcountKey(item), item.people]))
+    const pending = new Map()
+
+    function showLocation() {
+      scopes = [...assessedScopes(locations.get(selected)).values()]
+        .map((scope, index) => ({ ...scope, field: `headcount-${index}` }))
+      const counts = pending.has(selected)
+        ? new Map(pending.get(selected).map(item => [headcountKey(item), item.people])) : confirmed
+      dialog.querySelector('#headcount-fields').innerHTML = headcountFields(scopes, counts)
+      dialog.querySelector('#headcount-error').hidden = true
+    }
+
+    function collect(data) {
+      const entered = scopes.filter(scope => data.get(scope.field) !== '').map(({ id, field, ...scope }) => ({
+        ...scope, people: Number(data.get(field)),
+      }))
+      const overall = new Map(entered.filter(item => !item.role).map(item => [item.kind, item.people]))
+      const invalid = entered.some(item => !Number.isInteger(item.people) || item.people < 1 || item.people > item.total)
+      const inconsistent = entered.some(item => item.role && item.people > (overall.get(item.kind) ?? Infinity))
+      if (invalid || inconsistent) {
+        const error = dialog.querySelector('#headcount-error')
+        error.textContent = invalid ? 'Enter a whole number within the assessed count.'
+          : 'A role’s headcount must fit within its all-roles headcount.'
+        error.hidden = false
+        return false
+      }
+      const changed = scopes.some(scope => data.get(scope.field) !== String(confirmed.get(scope.id) ?? ''))
+      if (changed) pending.set(selected, entered.map(({ total, ...item }) => item))
+      else pending.delete(selected)
+      return true
+    }
+
+    // Check every edited location before writing any of them. Other wards can change independently.
+    const edited = item => pending.has(roundLocationKey(item))
+    const snapshot = workspace => JSON.stringify([
+      workspace.observations.filter(item => item.outcome !== 'unclear' && edited(item)).map(item => item.id),
+      workspace.headcounts.filter(edited),
+    ])
+    async function save(data) {
+      if (!collect(data)) return
+      const original = snapshot({ observations, headcounts })
+      const saved = await changeState(latest => {
+        if (snapshot(latest) !== original) {
+          const error = dialog.querySelector('#headcount-error')
+          error.textContent = 'An edited location changed in another tab. No headcounts were saved. Review your entries, then cancel and reopen headcounts.'
+          error.hidden = false
+          throw new WorkspaceChanged()
+        }
+        latest.headcounts = latest.headcounts.filter(item => !edited(item))
+        for (const entries of pending.values()) latest.headcounts.push(...entries)
+      })
+      if (saved) {
+        dialog.close()
+        render()
+        notify('Headcounts saved.')
+      }
+    }
+
+    openDialog('Record headcounts', 'Count distinct people for each measure. You can switch locations and save all edits together. Leave unknown counts blank.',
+      selectField('headcount-location', 'Round and location', choices, selected)
+      + '<div id="headcount-fields"></div><p id="headcount-error" class="form-error" role="alert" hidden></p>',
+      'Save headcounts', save)
+    showLocation()
+    const picker = dialog.querySelector('#headcount-location')
+    picker.form.addEventListener('invalid', event => {
+      const details = event.target.closest('details')
+      if (details) details.open = true
+    }, true)
+    picker.addEventListener('change', () => {
+      if (busy || !picker.form.reportValidity() || !collect(new FormData(picker.form))) {
+        picker.value = selected
+        return
+      }
+      selected = picker.value
+      showLocation()
+    })
+  }
+
+  function headcountFields(scopes, confirmed) {
     const field = scope => `<div class="headcount-field">
       <label for="${scope.field}">${escape(scope.role || 'All roles')}<small>${scope.total} assessed</small></label>
       <input id="${scope.field}" name="${scope.field}" type="number" min="1" max="${scope.total}" step="1"
         aria-label="${escape(metrics[scope.kind] + ' · ' + (scope.role || 'All roles'))}"
         value="${confirmed.get(scope.id) ?? ''}">
     </div>`
-    const sections = Object.entries(metrics).map(([kind, label]) => {
+    return Object.entries(metrics).map(([kind, label]) => {
       const overall = scopes.find(scope => scope.kind === kind && !scope.role)
       if (!overall) return ''
       const roles = scopes.filter(scope => scope.kind === kind && scope.role)
@@ -741,35 +872,6 @@
         </details>
       </fieldset>`
     }).join('')
-
-    openDialog('Record headcounts', 'Headcounts are optional. Enter the number of distinct people assessed for each measure at the selected location.',
-      selectField('headcount-location', 'Round and location', choices, selected) + sections
-      + '<p id="headcount-error" class="form-error" role="alert" hidden></p>', 'Save headcounts', async data => {
-        const entered = scopes.filter(scope => data.get(scope.field) !== '').map(({ id, field, ...scope }) => ({
-          ...scope, people: Number(data.get(field)),
-        }))
-        const overall = new Map(entered.filter(item => !item.role).map(item => [item.kind, item.people]))
-        const invalid = entered.some(item => !Number.isInteger(item.people) || item.people < 1 || item.people > item.total)
-        const inconsistent = entered.some(item => item.role && item.people > (overall.get(item.kind) ?? Infinity))
-        if (invalid || inconsistent) {
-          const error = dialog.querySelector('#headcount-error')
-          error.textContent = invalid ? 'Enter a whole number within the assessed count.'
-            : 'A role’s headcount must fit within its all-roles headcount.'
-          error.hidden = false
-          return
-        }
-        if (await changeState(latest => {
-          const ids = latest.observations.filter(entry => entry.outcome !== 'unclear' && roundLocationKey(entry) === selected)
-            .map(entry => entry.id)
-          if (ids.length !== originalIds.length || ids.some((id, index) => id !== originalIds[index])) throw new WorkspaceChanged()
-          latest.headcounts = latest.headcounts.filter(item => roundLocationKey(item) !== selected)
-          latest.headcounts.push(...entered.map(({ total, ...item }) => item))
-        })) {
-          dialog.close()
-          render()
-          notify('Headcounts saved.')
-        }
-      })
   }
 
   function newRound() {
@@ -881,7 +983,7 @@
     demo = demo ? null : example()
     resetCapture()
     filters = defaultFilters()
-    render()
+    render({ resetLists: true })
     notify(demo ? 'Example workspace opened.' : 'Live workspace opened.')
   }
 
@@ -1034,9 +1136,6 @@
       selectedOtherRole = value
       carryUnassignedDraft()
       render()
-    } else if (id === 'headcount-location') {
-      editHeadcounts(value)
-      dialog.querySelector('#headcount-location')?.focus()
     } else if (id === 'location-facility') {
       const facility = facilityById(state().settings, value)
       dialog.querySelector('#location-area').innerHTML = options([['', 'Select a ward or area'], ...(facility?.areas ?? [])], '')
@@ -1067,11 +1166,15 @@
         error.hidden = false
         return
       }
+      const edits = editedLists().map(({ id, defaultValue }) => ({ id, defaultValue }))
       if (await changeState(latest => {
-        Object.assign(latest.settings, lists)
+        for (const { id, defaultValue } of edits) {
+          if (latest.settings[id].join('\n') !== defaultValue) throw new WorkspaceChanged()
+        }
+        for (const { id } of edits) latest.settings[id] = lists[id]
       })) {
-        for (const draft of drafts.values()) if (!lists.checks.includes(draft.check)) draft.check = ''
-        render()
+        for (const draft of drafts.values()) if (!state().settings.checks.includes(draft.check)) draft.check = ''
+        render({ resetLists: true })
         notify('Observation lists saved.')
       }
     }
@@ -1091,10 +1194,15 @@
   window.addEventListener('storage', event => {
     if (event.key !== null && event.key !== storageKey) return
     const previous = live.round
+    const previousSettings = live.settings
+    const previousError = storageError
     live = openLive()
     if (!demo) {
       if (previous.id !== live.round.id || (previous.area && !sameLocation(previous, live.round))) drafts.clear()
       for (const draft of drafts.values()) if (!live.settings.checks.includes(draft.check)) draft.check = ''
+      // A new observation does not require rebuilding the form under the user's cursor.
+      if (page() === 'settings' && previousError === storageError
+        && JSON.stringify(previousSettings) === JSON.stringify(live.settings)) return
       render()
     }
   })
