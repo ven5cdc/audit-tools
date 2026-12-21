@@ -141,11 +141,20 @@ main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 4
 .side-panel .button { min-height: 35px; padding: 5px 8px; }
 .empty { padding: 16px 11px; border: 1px dashed #dedce5; border-radius: 10px; background: #fbfafc; color: var(--muted); text-align: center; font-size: 12px; }
 .empty strong { color: #393b49; display: block; font-size: 13px; margin-bottom: 3px; }
-.activity-list { list-style: none; margin: 0; padding: 0; }
+.activity-list { list-style: none; margin: 0; padding: 0; max-height: clamp(240px, 52vh, 480px); overflow-y: auto; }
+.activity-list li > div { min-width: 0; flex: 1; }
 .activity-list strong { display: block; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .activity-list small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.25; font-size: 11px; overflow-wrap: anywhere; }
-.activity-list li { display: flex; align-items: center; gap: 8px; padding: 7px 3px; border-top: 1px solid #f0eef2; }
-.activity-list li:first-child { border-top: 0; padding-top: 1px; }
+.activity-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid #f0eef2; }
+.activity-list li:first-child { border-top: 0; }
+.remove-entry { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; color: #b22c3a; background: transparent; }
+.remove-entry svg { stroke-width: 2.5; }
+.remove-entry:hover:enabled, .remove-entry:active:enabled { background: #fff0f1; }
+.remove-entry:focus-visible { outline-offset: -3px; }
+.remove-entry:disabled { opacity: .45; }
+.activity-toggle { justify-content: center; width: 100%; min-height: 44px; border-top: 1px solid #f0eef2; font-size: 13px; }
+.activity-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.activity-toggle + .headcount-shortcut { margin-top: 0; }
 .event-dot { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; color: var(--green); background: var(--green-bg); }
 .event-dot svg { width: 15px; height: 15px; }
 .event-dot.missed { color: #943b45; background: #fbeaec; }
@@ -218,6 +227,8 @@ dialog .location-setting { margin: -4px 0 10px; overflow-wrap: anywhere; font-si
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .toast { position: fixed; z-index: 5; right: 19px; bottom: 16px; pointer-events: none; max-width: min(450px, calc(100vw - 38px)); padding: 9px 13px; border: 1px solid #353149; border-radius: 9px; background: #292538; color: #fff; font-size: 13px; box-shadow: 0 3px 14px #1411222b; }
 .toast:empty { visibility: hidden; }
+.toast:has(button) { display: flex; align-items: center; gap: 12px; padding-block: 3px; }
+.toast button { pointer-events: auto; min-height: 44px; padding: 0 4px; border: 0; color: #e0d6ff; background: transparent; font-weight: 700; text-decoration: underline; }
 .noscript { margin: 20px; }
 
 .home { max-width: 1030px; padding-top: clamp(32px, 7vw, 94px); }

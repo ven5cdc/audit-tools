@@ -29,6 +29,8 @@
     shield: '<path d="M12 3 5 6v5c0 4.5 2.5 8 7 10 4.5-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     cross: '<path d="m6 6 12 12M18 6 6 18"/>',
+    minus: '<path d="M5 12h14"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M10 9a2 2 0 1 1 3 2c-1 .6-1 1.2-1 2m0 3h.01"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
     undo: '<path d="M8 6 4 10l4 4m-4-4h10a5 5 0 0 1 0 10"/>',
@@ -71,6 +73,8 @@
   let selectedRole = ''
   let selectedOtherRole = ''
   const drafts = new Map()
+  const recentLimit = 3
+  let expandedRound = null
   let toastTimer
   let busy = false
   let pendingDialog
@@ -99,10 +103,17 @@
     }
   }
 
-  function notify(message) {
+  function notify(message, restore) {
     clearTimeout(toastTimer)
     toast.textContent = message
-    toastTimer = setTimeout(() => { toast.textContent = '' }, 4200)
+    if (restore) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = 'Restore'
+      button.addEventListener('click', restore)
+      toast.append(button)
+    }
+    toastTimer = setTimeout(() => { toast.textContent = '' }, restore ? 10000 : 4200)
   }
 
   async function changeState(change) {
@@ -270,21 +281,32 @@
   }
 
   function activity(entries) {
+    const expandable = entries.length > recentLimit
+    const expanded = expandable && expandedRound === state().round.id
+    const visible = entries.slice(expanded ? 0 : -recentLimit).reverse()
     return `
       <section class="card side-panel activity" aria-label="Recent round activity">
         <div class="panel-header">
           ${cardTitle('history', 'Recent activity', `<span class="round-count"><strong>${entries.length}</strong> logged this round</span>`)}
           ${entries.length ? `<button type="button" class="link-button undo" id="undo" data-action="undo"${disabled(storageError && !demo)}>${icon('undo')} Undo last</button>` : ''}
         </div>
-        ${entries.length ? `<ul class="activity-list">${entries.slice(-3).reverse().map(entry => {
-          const symbol = entry.outcome === 'missed' ? 'cross' : entry.outcome === 'unclear' ? 'help' : 'check'
-          const detail = entry.kind === 'hygiene' ? `Moment ${entry.tags.join(' + ')}` : entry.check
+        ${entries.length ? `<ul class="activity-list" id="activity-list">${visible.map((entry, index) => {
+          const symbol = entry.outcome === 'missed' ? 'minus' : entry.outcome === 'unclear' ? 'help' : 'check'
+          const detail = entry.kind === 'hygiene' ? `Moment ${entry.tags.join(' + ')}`
+            : `${entry.tags.map(tag => precautions.find(item => item.id === tag)?.label ?? tag).join(' + ')} · ${entry.check}`
           const facility = facilityById(state().settings, entry.facilityId)
           const location = areaLabel(entry.area, state().settings.facilities.length > 1 ? facility?.name : '')
+          const label = `Remove observation ${entries.length - index}, ${entry.role}, ${outcomes[entry.outcome]}, ${detail}, ${location}`
           return `<li><span class="event-dot ${entry.outcome}">${icon(symbol)}</span>
             <div><strong>${escape(entry.role)} · ${outcomes[entry.outcome]}</strong>
-            <small>${escape(detail)} · ${escape(location)}</small></div></li>`
+            <small>${escape(detail)} · ${escape(location)}</small></div>
+            <button type="button" class="remove-entry" id="remove-entry-${escape(entry.id)}" data-action="remove-entry"
+              data-value="${escape(entry.id)}" aria-label="${escape(label)}" title="Remove observation"
+              ${disabled(storageError && !demo)}>${icon('cross')}</button></li>`
         }).join('')}</ul>` : '<div class="empty">New observations appear here.</div>'}
+        ${expandable ? `<button type="button" class="link-button activity-toggle" id="activity-toggle" data-action="toggle-activity"
+          aria-expanded="${expanded}" aria-controls="activity-list">
+          ${expanded ? `Show latest ${recentLimit}` : `Show all ${entries.length}`}${icon('chevron')}</button>` : ''}
         ${entries.some(entry => entry.outcome !== 'unclear') ? `
           <div class="headcount-shortcut">${button('headcounts', 'Record headcounts', 'people', { extra: disabled(storageError && !demo) })}</div>` : ''}
       </section>`
@@ -491,7 +513,7 @@
     field.after(warning)
   }
 
-  function render({ resetLists = false } = {}) {
+  function render({ resetLists = false, activityScroll = 0 } = {}) {
     const current = page()
     const edits = current === 'settings' && !resetLists ? editedLists() : []
     if (!state().settings.roles.includes(selectedRole)) selectedRole = ''
@@ -509,6 +531,8 @@
     main.innerHTML = (storageError && !demo ? `<p class="notice warning" role="alert">${icon('info')}${storageError}</p>` : '')
       + { audit, reports, settings: settingsPage }[current]()
     edits.forEach(restoreListEdit)
+    const list = document.getElementById('activity-list')
+    if (list && activityScroll) list.scrollTop = activityScroll
     if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true })
   }
 
@@ -936,23 +960,51 @@
       })
   }
 
-  async function undoLast() {
+  async function removeObservation(id) {
     const { round: session, observations } = state()
-    const last = observations.findLast(entry => entry.roundId === session.id)
-    if (!last) return
-    let clearedHeadcounts = false
+    const inSession = item => item.roundId === session.id
+    const entry = id === undefined ? observations.findLast(inSession)
+      : observations.find(item => inSession(item) && item.id === id)
+    if (!entry) return
+    const location = roundLocationKey(entry)
+    const affected = item => entry.outcome !== 'unclear' && roundLocationKey(item) === location
+      && item.kind === entry.kind && (!item.role || item.role === entry.role)
+    const roundIds = data => JSON.stringify(data.observations.filter(inSession).map(item => item.id))
+    const scroll = document.getElementById('activity-list')?.scrollTop
+    const keyboard = document.activeElement?.matches('.remove-entry:focus-visible')
+    let position, removedCounts, remainingIds
     if (await changeState(latest => {
       inRound(latest, session.id)
-      if (latest.observations.findLast(entry => entry.roundId === session.id)?.id !== last.id) throw new WorkspaceChanged()
-      latest.observations = latest.observations.filter(entry => entry.id !== last.id)
-      if (last.outcome !== 'unclear') {
-        const before = latest.headcounts.length
-        const location = roundLocationKey(last)
-        latest.headcounts = latest.headcounts.filter(item => roundLocationKey(item) !== location
-          || item.kind !== last.kind || (item.role && item.role !== last.role))
-        clearedHeadcounts = latest.headcounts.length < before
+      position = latest.observations.findIndex(item => inSession(item) && item.id === entry.id)
+      if (position < 0 || (id === undefined && latest.observations.findLastIndex(inSession) !== position)) {
+        throw new WorkspaceChanged()
       }
+      latest.observations.splice(position, 1)
+      removedCounts = latest.headcounts.filter(affected)
+      if (removedCounts.length) latest.headcounts = latest.headcounts.filter(item => !affected(item))
+      if (id !== undefined) remainingIds = roundIds(latest)
     })) {
+      const clearedHeadcounts = removedCounts.length > 0
+      if (id !== undefined) {
+        render({ activityScroll: scroll })
+        notify(clearedHeadcounts ? 'Observation and affected headcounts removed.' : 'Observation removed.', async () => {
+          if (await changeState(latest => {
+            inRound(latest, session.id)
+            // Never replace a newer tally or restore into a changed round.
+            if (roundIds(latest) !== remainingIds || latest.headcounts.some(affected)) throw new WorkspaceChanged()
+            latest.observations.splice(position, 0, entry)
+            latest.headcounts.push(...removedCounts)
+          })) {
+            render({ activityScroll: scroll })
+            if (keyboard) document.getElementById(`remove-entry-${id}`)?.focus({ preventScroll: true })
+            notify(clearedHeadcounts ? 'Observation and headcounts restored.' : 'Observation restored.')
+          }
+        })
+        if (keyboard) toast.querySelector('button').focus({ preventScroll: true })
+        return
+      }
+      // Only Undo last prepares the capture form for a correction.
+      const last = entry
       if (!sameLocation(last, state().round)) {
         render()
         notify(`Observation in ${last.area} undone.${clearedHeadcounts ? ' Its affected headcounts were cleared.' : ''}`)
@@ -973,6 +1025,7 @@
   }
 
   function resetCapture() {
+    expandedRound = null
     selectedRole = ''
     selectedOtherRole = ''
     drafts.clear()
@@ -1094,7 +1147,12 @@
         showLocationAddition(trigger.getAttribute('aria-expanded') !== 'true', true)
         break
       case 'outcome': await recordOutcome(value); break
-      case 'undo': await undoLast(); break
+      case 'undo': await removeObservation(); break
+      case 'remove-entry': await removeObservation(value); break
+      case 'toggle-activity':
+        expandedRound = expandedRound === state().round.id ? null : state().round.id
+        render()
+        break
       case 'email': emailReport(trigger); break
       case 'reset-audit': resetAudit(trigger); break
       case 'export': await exportReport(trigger); break

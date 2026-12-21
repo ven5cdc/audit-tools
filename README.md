@@ -42,7 +42,8 @@ Photo recognition uses a same-origin [Tesseract.js 6.0.1](https://github.com/nap
 2. In **Live audit**, select **Ward or area** above the role buttons to switch to a saved location during the round. Open **Location options** to change facilities or add a location. The selected staff role stays active as you move. If the location is blank, the first outcome tap opens the location picker and saves the observation after you confirm.
 3. For **Hand hygiene**, select every moment that applies to a single observed opportunity, then choose **Hand rub**, **Soap & water**, or **Missed**. When moments coincide, one action is counted overall and is represented in each applicable moment row. Record opportunities only when the outcome can be observed.
 4. For **Precautions**, select the posted type or types and the requirement you observed. Choose **Met**, **Missed**, or **Unable to assess**. The type and requirement stay selected for that role at the current location so repeated checks take one tap. Score checks against your facility’s policy.
-5. Use **Undo last** to remove the most recent observation in the round. Start a **New round** when you begin a separate observation period.
+5. **Recent activity** shows the latest three observations. Choose **Show all** to review the current round across locations. Tap the red **×** beside an entry to remove it from the round and reports without changing your selections. **Restore** briefly lets you recover that entry and any affected headcounts.
+6. Use **Undo last** to correct the most recent observation. Start a **New round** when you begin a separate observation period.
 
 Moments 1–5 follow WHO. **Moment 6 · After glove removal** tracks an additional hand hygiene indication. If glove removal and another moment share one hand hygiene opportunity, select both and log the outcome once.
 
