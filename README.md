@@ -10,25 +10,25 @@ The scanner reads images on your device and discards them when you close it. It 
 
 The [Isolation Precautions Lookup](isolation-guidelines.html) summarizes selected conditions from CDC’s online Appendix A and disease-specific guidance. Search common names or abbreviations, or filter by precaution type. Each condition links to CDC. The full appendix covers additional conditions.
 
+## Line list creator
+
+Open [Line list creator](line-list.html) and choose **Try example data** for a two-case practice list. Exit the example before creating a real list. Use coded cases and omit names and medical record numbers. Exact dates, locations and free text may still identify people. Use approved devices and storage only.
+
+1. Choose **Add first case**. Keep the suggested code or enter a unique code. Cluster details are optional. Use **New case** to add another person and the case picker to switch between them.
+2. Add a **Location** for each individual ward or room stay. Use the first and last calendar day in that location. **Still here** leaves the end date open. **Transfer to another room** closes an ongoing stay on the move date and starts the next one.
+3. Add tests by collection date, keeping the result date separate. Use **Care or procedure** to capture encounters such as wound care and optional shared equipment, place or team codes. Use **Key event** to record a milestone and any resulting action. Tap a timeline entry to correct it.
+4. A date matching one stay can select it automatically. Check the related stay, especially on transfer days. **Review & export** flags missing links and dates to review. Resolve missing stays and links before export.
+5. Choose **Patient Trace timeline CSV** to import the full timeline. Each test or event repeats its stay's location and dates. Stays without events are included once. The file uses ISO dates, carries purpose and result in `test_type`, and adds a dated result event when a result date is recorded. Extra columns retain details the original viewer may omit. Use **Stays only CSV** for overlap analysis, since the original viewer can count repeated stay rows multiple times.
+
+The list stays in the open tab. **Save draft** downloads an unencrypted JSON file for **Open a draft**. Check the download before closing, refreshing or leaving. Use the CSV exports for analysis.
+
 ## Publish on GitHub Pages
 
 1. Create a GitHub repository for the app. Put the contents of this folder at the repository root, including the `vendor` folder and the empty `.nojekyll` file.
 2. In the repository, open **Settings → Pages**. Select **Deploy from a branch**, choose your publishing branch (usually `main`) and **/ (root)**, then save.
 3. When the deployment finishes, open the URL shown under **Settings → Pages**.
 
-The site is static and uses relative paths. The tools work without a build step, login, database or access to Google Analytics. [GitHub Pages publishing documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-
-### Tool opening counts
-
-The four public tool pages each request one Google Analytics 4 page view when first visible. The directory is excluded. Opening a bookmark or refreshing a tool counts as another view. Switching tabs inside a tool, changing audit modes and creating reports do not add views. Blockers, brief visits and privacy settings can reduce counts.
-
-In [Pages and screens](https://support.google.com/analytics/answer/12926732?hl=en), choose the date range, group by **Page title and screen class** and use **Views** for Hand Hygiene Audit, Environmental Cleaning Audit, EPA Disinfectant Lookup and Isolation Precautions Lookup. Report these as recorded openings. They cannot establish unique users, facilities or completed audits.
-
-The footer on every page has an **Exclude this browser from future counts** option. The choice is stored locally until reversed or site data is cleared. Global Privacy Control, Do Not Track, disabled local storage and browser automation suppress the tag. Local copies and previews never load it.
-
-Only a short-lived helper document loads the Google tag. It uses a fixed tool address and title, omits the referrer, disables advertising features and requests session cookies scoped to the helper. It attempts to erase those cookies on cleanup. Google receives browser and network details and stores analytics data under its policies and property settings. Audit data, photos, notes, query strings and search inputs are excluded from the configured event. The helper is on the same origin and is not a security boundary for browser data.
-
-Before deploying, confirm the [Google Analytics terms](https://marketingplatform.google.com/about/analytics/terms/us/), applicable notice and consent requirements and organizational approval for default-on collection. Keep Enhanced measurement and advertising features off in this web stream. If prior consent is required, do not deploy the opt-out configuration.
+The site uses relative paths and runs without a build step, login, database or third-party tracking scripts. [GitHub Pages publishing documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ### Refresh the EPA lookup data
 
@@ -42,7 +42,7 @@ Photo recognition uses a same-origin [Tesseract.js 6.0.1](https://github.com/nap
 2. In **Live audit**, select **Ward or area** above the role buttons to switch to a saved location during the round. Open **Location options** to change facilities or add a location. The selected staff role stays active as you move. If the location is blank, the first outcome tap opens the location picker and saves the observation after you confirm.
 3. For **Hand hygiene**, select every moment that applies to a single observed opportunity, then choose **Hand rub**, **Soap & water**, or **Missed**. When moments coincide, one action is counted overall and is represented in each applicable moment row. Record opportunities only when the outcome can be observed.
 4. For **Precautions**, select the posted type or types and the requirement you observed. Choose **Met**, **Missed**, or **Unable to assess**. The type and requirement stay selected for that role at the current location so repeated checks take one tap. Score checks against your facility’s policy.
-5. **Recent activity** shows the latest three observations. Choose **Show all** to review the current round across locations. Tap the red **×** beside an entry to remove it from the round and reports without changing your selections. **Restore** briefly lets you recover that entry and any affected headcounts.
+5. **Recent activity** shows the latest three observations. Choose **Show all** to review the current round across locations. Tap an entry to edit it, then **Save changes**. Open **Location and date** to correct where or when it happened. The observation stays in its original position. Recheck any headcounts affected by a change in which observations they cover. The red **×** removes an entry. **Restore** briefly lets you recover it and any affected headcounts.
 6. Use **Undo last** to correct the most recent observation. Start a **New round** when you begin a separate observation period.
 
 Moments 1–5 follow WHO. **Moment 6 · After glove removal** tracks an additional hand hygiene indication. If glove removal and another moment share one hand hygiene opportunity, select both and log the outcome once.

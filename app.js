@@ -30,6 +30,7 @@
     check: '<path d="m5 12 4 4L19 6"/>',
     cross: '<path d="m6 6 12 12M18 6 6 18"/>',
     minus: '<path d="M5 12h14"/>',
+    pencil: '<path d="m15 5 4 4M4 20l4.2-1L20 7.2a2.8 2.8 0 0 0-4-4L4.9 14.7 4 20Z"/>',
     chevron: '<path d="m6 9 6 6 6-6"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M10 9a2 2 0 1 1 3 2c-1 .6-1 1.2-1 2m0 3h.01"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
@@ -234,6 +235,11 @@
     </div></div>`
   }
 
+  const outcomeChoices = {
+    hygiene: [['rub', 'droplet', 'primary'], ['wash', 'wash', ''], ['missed', 'cross', 'missed']],
+    precautions: [['met', 'check', 'primary'], ['missed', 'cross', 'missed'], ['unclear', 'help', '']],
+  }
+
   function capture(session) {
     const draft = draftFor()
     const hygiene = mode === 'hygiene'
@@ -246,9 +252,6 @@
         : !active.length ? (hygiene ? 'Choose the moment or moments you observed.' : 'Choose the posted precaution type or types.')
           : !hygiene && !draft.check ? 'Choose the requirement you observed.'
             : session.area ? 'Choosing an outcome logs this opportunity.' : 'Tap an outcome to choose the ward and save.'
-    const resultButtons = hygiene
-      ? [['rub', 'droplet', 'primary'], ['wash', 'wash', ''], ['missed', 'cross', 'missed']]
-      : [['met', 'check', 'primary'], ['missed', 'cross', 'missed'], ['unclear', 'help', '']]
     return `
       <section class="card capture" aria-label="Record an observation">
         <div class="capture-head">
@@ -273,7 +276,7 @@
           </div>`}
         <div class="step-title"><h3 id="outcome-heading">What happened?</h3></div>
         <div class="outcomes" role="group" aria-labelledby="outcome-heading" aria-describedby="capture-note">
-          ${resultButtons.map(([value, symbol, className]) => button('outcome', outcomes[value], symbol,
+          ${outcomeChoices[mode].map(([value, symbol, className]) => button('outcome', outcomes[value], symbol,
             { value, className, id: `outcome-${value}`, extra: disabled(!ready) })).join('')}
         </div>
         <p class="capture-note" id="capture-note">${note}</p>
@@ -296,12 +299,17 @@
             : `${entry.tags.map(tag => precautions.find(item => item.id === tag)?.label ?? tag).join(' + ')} · ${entry.check}`
           const facility = facilityById(state().settings, entry.facilityId)
           const location = areaLabel(entry.area, state().settings.facilities.length > 1 ? facility?.name : '')
-          const label = `Remove observation ${entries.length - index}, ${entry.role}, ${outcomes[entry.outcome]}, ${detail}, ${location}`
-          return `<li><span class="event-dot ${entry.outcome}">${icon(symbol)}</span>
-            <div><strong>${escape(entry.role)} · ${outcomes[entry.outcome]}</strong>
-            <small>${escape(detail)} · ${escape(location)}</small></div>
+          const label = escape(`observation ${entries.length - index}, ${entry.role}, ${outcomes[entry.outcome]}, ${detail}, ${location}`)
+          return `<li>
+            <button type="button" class="edit-entry" id="edit-entry-${escape(entry.id)}" data-action="edit-entry"
+              data-value="${escape(entry.id)}" aria-label="Edit ${label}" title="Edit observation"${disabled(storageError && !demo)}>
+              <span class="event-dot ${entry.outcome}">${icon(symbol)}</span>
+              <span class="entry-text"><strong>${escape(entry.role)} · ${outcomes[entry.outcome]}</strong>
+                <small>${escape(detail)} · ${escape(location)}</small></span>
+              ${icon('pencil')}
+            </button>
             <button type="button" class="remove-entry" id="remove-entry-${escape(entry.id)}" data-action="remove-entry"
-              data-value="${escape(entry.id)}" aria-label="${escape(label)}" title="Remove observation"
+              data-value="${escape(entry.id)}" aria-label="Remove ${label}" title="Remove observation"
               ${disabled(storageError && !demo)}>${icon('cross')}</button></li>`
         }).join('')}</ul>` : '<div class="empty">New observations appear here.</div>'}
         ${expandable ? `<button type="button" class="link-button activity-toggle" id="activity-toggle" data-action="toggle-activity"
@@ -540,7 +548,7 @@
     if (!dialog.open) dialogTrigger = document.activeElement?.id
     pendingDialog = submit
     dialog.innerHTML = `<form id="dialog-form">
-      <h2 id="dialog-title">${title}</h2><p>${description}</p>${fields}
+      <h2 id="dialog-title">${title}</h2>${description ? `<p>${description}</p>` : ''}${fields}
       <div class="dialog-actions"><button type="button" class="button" data-action="cancel">Cancel</button>
         <button type="submit" class="button primary">${confirm}</button></div>
     </form>`
@@ -835,7 +843,7 @@
     // Check every edited location before writing any of them. Other wards can change independently.
     const edited = item => pending.has(roundLocationKey(item))
     const snapshot = workspace => JSON.stringify([
-      workspace.observations.filter(item => item.outcome !== 'unclear' && edited(item)).map(item => item.id),
+      workspace.observations.filter(item => item.outcome !== 'unclear' && edited(item)).map(item => [item.id, headcountKey(item)]),
       workspace.headcounts.filter(edited),
     ])
     async function save(data) {
@@ -960,6 +968,119 @@
       })
   }
 
+  function editObservation(id) {
+    const { round: session, observations, settings } = state()
+    const entry = observations.find(item => item.roundId === session.id && item.id === id)
+    if (!entry) return
+    const scroll = document.getElementById('activity-list').scrollTop
+    const roles = config => [...config.roles, ...(config.roles.some(isOtherRole) ? otherRoleChoices(config) : [])]
+    // Keep retired choices available on the observation that used them.
+    const including = (values, current) => current && !values.includes(current) ? [...values, current] : values
+    const facilities = settings.facilities.filter(f => !f.archived || f.id === entry.facilityId)
+    const areas = facilityId => {
+      const saved = facilityById(settings, facilityId)?.areas ?? []
+      return facilityId === entry.facilityId ? including(saved, entry.area) : saved
+    }
+    const option = (name, value, label, checked, multi = false) => `
+      <label><input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${escape(value)}"${checked ? ' checked' : ''}>
+        <span>${label}</span></label>`
+    function fields(kind) {
+      const hygiene = kind === 'hygiene'
+      const active = entry.kind === kind
+      return `<fieldset id="edit-${kind}"${active ? '' : ' hidden disabled'}>
+        <h3>Outcome</h3>
+        <div class="edit-options edit-three" role="group" aria-label="Outcome">
+          ${outcomeChoices[kind].map(([key, symbol]) => option(kind + '-result', key,
+            icon(symbol) + escape(outcomes[key]), active && entry.outcome === key)).join('')}
+        </div>
+        <div class="step-title"><h3>${hygiene ? 'Moments' : 'Posted precautions'}</h3><span>Select all that apply</span></div>
+        <div class="edit-options ${hygiene ? 'edit-moments' : 'edit-three'}" role="group" aria-label="${hygiene ? 'Moments' : 'Posted precautions'}">
+          ${(hygiene ? moments : precautions).map(item => option('edit-tag', item.id,
+            (hygiene ? `<b class="moment-number">${item.id}</b>` : '') + escape(item.label), active && entry.tags.includes(item.id), true)).join('')}
+        </div>
+        ${hygiene ? '' : `<h3>What did you check?</h3><div class="edit-options" role="group" aria-label="Precaution check">
+          ${including(settings.checks, entry.check).map(check => option('edit-check', check, escape(check), entry.check === check)).join('')}
+        </div>`}
+      </fieldset>`
+    }
+    function fail(message) {
+      const error = dialog.querySelector('#edit-error')
+      error.textContent = message
+      error.hidden = false
+      error.scrollIntoView({ block: 'nearest' })
+    }
+    async function save(data) {
+      const kind = data.get('edit-kind')
+      const tags = data.getAll('edit-tag')
+      const outcome = data.get(kind + '-result')
+      const check = data.get('edit-check') || ''
+      if (!outcome) return fail('Choose an outcome.')
+      if (!tags.length) return fail(kind === 'hygiene' ? 'Select at least one moment.' : 'Select at least one precaution.')
+      if (kind === 'precautions' && !check) return fail('Choose what you checked.')
+      const edited = { ...entry, kind, tags, check, outcome, role: data.get('edit-role'),
+        facilityId: data.get('edit-facility'), area: data.get('edit-area'), date: data.get('edit-date') }
+      const before = assessedScopes([entry])
+      const after = assessedScopes([edited])
+      let cleared = false
+      const saved = await changeState(latest => {
+        inRound(latest, session.id)
+        const index = latest.observations.findIndex(item => item.id === id && item.roundId === session.id)
+        if (JSON.stringify(latest.observations[index]) !== JSON.stringify(entry)
+          || (edited.role !== entry.role && !roles(latest.settings).includes(edited.role))
+          || (check && check !== entry.check && !latest.settings.checks.includes(check))) throw new WorkspaceChanged()
+        if (!sameLocation(edited, entry)) resolveLocation(latest, edited)
+        // A tally remains valid when the same observation still belongs to its scope.
+        latest.headcounts = latest.headcounts.filter(item => {
+          const key = headcountKey(item)
+          if (before.has(key) === after.has(key)) return true
+          cleared = true
+          return false
+        })
+        latest.observations[index] = edited
+      })
+      if (!saved) return fail('Changes were not saved. Cancel and reopen the entry to check the latest data.')
+      dialog.close()
+      render({ activityScroll: scroll })
+      notify(cleared ? 'Observation updated. Recheck affected headcounts.' : 'Observation updated.')
+    }
+
+    openDialog('Edit observation', '', `<div id="entry-editor">
+      <div class="edit-options edit-kind" role="group" aria-label="Observation type">
+        ${option('edit-kind', 'hygiene', icon('droplet') + 'Hand hygiene', entry.kind === 'hygiene')}
+        ${option('edit-kind', 'precautions', icon('shield') + 'Precautions', entry.kind === 'precautions')}
+      </div>
+      ${selectField('edit-role', 'Staff role', including(roles(settings), entry.role), entry.role, '', true)}
+      ${fields('hygiene')}${fields('precautions')}
+      <details>
+        <summary>Location and date <small>${escape(areaLabel(entry.area, facilityById(settings, entry.facilityId)?.name))} · ${escape(entry.date)}</small></summary>
+        ${selectField('edit-facility', 'Facility', facilityOptions(facilities), entry.facilityId, '', true)}
+        ${selectField('edit-area', 'Ward or area', areas(entry.facilityId), entry.area, '', true)}
+        <label class="field"><span>Observation date</span><input type="date" name="edit-date" value="${escape(entry.date)}" required></label>
+      </details>
+      <p id="edit-error" class="form-error" role="alert" hidden></p>
+    </div>`, 'Save changes', save)
+    const editor = dialog.querySelector('#entry-editor')
+    const details = editor.querySelector('details')
+    editor.addEventListener('invalid', event => { if (details.contains(event.target)) details.open = true }, true)
+    editor.addEventListener('change', ({ target }) => {
+      editor.querySelector('#edit-error').hidden = true
+      if (target.name === 'edit-kind') {
+        for (const fieldset of editor.querySelectorAll('fieldset')) {
+          fieldset.hidden = fieldset.disabled = fieldset.id !== 'edit-' + target.value
+        }
+      }
+      if (target.name === 'edit-facility') {
+        const selected = target.value === entry.facilityId ? entry.area : ''
+        editor.querySelector('#edit-area').innerHTML = options([['', 'Choose a ward or area'], ...areas(target.value)], selected)
+      }
+      if (details.contains(target)) {
+        const values = new FormData(target.form)
+        const facility = facilityById(settings, values.get('edit-facility'))
+        details.querySelector('small').textContent = [values.get('edit-area'), facility?.name, values.get('edit-date')].filter(Boolean).join(' · ')
+      }
+    })
+  }
+
   async function removeObservation(id) {
     const { round: session, observations } = state()
     const inSession = item => item.roundId === session.id
@@ -969,14 +1090,15 @@
     const location = roundLocationKey(entry)
     const affected = item => entry.outcome !== 'unclear' && roundLocationKey(item) === location
       && item.kind === entry.kind && (!item.role || item.role === entry.role)
-    const roundIds = data => JSON.stringify(data.observations.filter(inSession).map(item => item.id))
+    const roundIds = data => JSON.stringify(data.observations.filter(inSession).map(item => [item.id, headcountKey(item), item.outcome]))
     const scroll = document.getElementById('activity-list')?.scrollTop
     const keyboard = document.activeElement?.matches('.remove-entry:focus-visible')
     let position, removedCounts, remainingIds
     if (await changeState(latest => {
       inRound(latest, session.id)
       position = latest.observations.findIndex(item => inSession(item) && item.id === entry.id)
-      if (position < 0 || (id === undefined && latest.observations.findLastIndex(inSession) !== position)) {
+      if (JSON.stringify(latest.observations[position]) !== JSON.stringify(entry)
+        || (id === undefined && latest.observations.findLastIndex(inSession) !== position)) {
         throw new WorkspaceChanged()
       }
       latest.observations.splice(position, 1)
@@ -1148,6 +1270,7 @@
         break
       case 'outcome': await recordOutcome(value); break
       case 'undo': await removeObservation(); break
+      case 'edit-entry': editObservation(value); break
       case 'remove-entry': await removeObservation(value); break
       case 'toggle-activity':
         expandedRound = expandedRound === state().round.id ? null : state().round.id

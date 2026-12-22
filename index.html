@@ -8,8 +8,6 @@
   <title>Infection Prevention Tools</title>
   <link rel="stylesheet" href="./styles.css">
   <script defer src="./home.js"></script>
-  <link rel="stylesheet" href="./usage.css">
-  <script defer src="./usage-settings.js"></script>
 </head>
 <body>
   <main class="home">
@@ -21,7 +19,7 @@
         </svg>
       </span>
       <h1>Infection Prevention Tools</h1>
-      <p>Hand hygiene, environmental cleaning, disinfectant lookup, and isolation precautions.</p>
+      <p>Audit practices, look up precautions and disinfectants, and build a line list.</p>
     </header>
     <div class="home-tools">
       <a class="home-tool" href="./hand-hygiene-audit.html" aria-labelledby="hand-hygiene-title" aria-describedby="hand-hygiene-summary">
@@ -88,6 +86,23 @@
         <span class="button primary" aria-hidden="true">
           Open lookup
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14m-6-6 6 6-6 6"/>
+          </svg>
+        </span>
+      </a>
+      <a class="home-tool" href="./line-list.html" aria-labelledby="line-title" aria-describedby="line-summary">
+        <span class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 7v10M11 5h10m-10 7h7m-7 7h10"/><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/>
+          </svg>
+        </span>
+        <div>
+          <h2 id="line-title">Line list creator</h2>
+          <p id="line-summary">Log room stays, tests, care and key events by case. Export dated records for Patient Trace.</p>
+        </div>
+        <span class="button primary" aria-hidden="true">
+          Open tool
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h14m-6-6 6 6-6 6"/>
           </svg>
         </span>

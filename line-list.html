@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f5">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Line list creator · Infection Prevention Tools</title>
+  <link rel="stylesheet" href="./line-list.css?v=1">
+  <script defer src="./line-list-model.js?v=1"></script>
+  <script defer src="./line-list.js?v=1"></script>
+</head>
+<body>
+  <header class="top"><nav aria-label="Tools">
+    <a href="./index.html"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>All tools</a>
+    <button type="button" data-do="files">List files</button>
+  </nav></header>
+  <main>
+    <div class="heading">
+      <h1>Line list creator</h1>
+      <button class="primary" data-do="export" id="export" hidden>Review &amp; export</button>
+    </div>
+    <p class="privacy">Use case codes only. Leave out names, medical record numbers and other personal identifiers. Exact dates and locations can still identify someone.</p>
+    <div id="workspace"></div>
+    <noscript>Enable JavaScript to build a line list.</noscript>
+    <p class="storage">This tab holds your list in memory. Save a draft before closing or refreshing. Keep files on approved devices and storage.</p>
+  </main>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+  <div role="status" id="message"></div>
+</body>
+</html>

@@ -142,7 +142,11 @@ main { max-width: 1280px; margin: auto; padding: 29px clamp(20px, 3.2vw, 48px) 4
 .empty { padding: 16px 11px; border: 1px dashed #dedce5; border-radius: 10px; background: #fbfafc; color: var(--muted); text-align: center; font-size: 12px; }
 .empty strong { color: #393b49; display: block; font-size: 13px; margin-bottom: 3px; }
 .activity-list { list-style: none; margin: 0; padding: 0; max-height: clamp(240px, 52vh, 480px); overflow-y: auto; }
-.activity-list li > div { min-width: 0; flex: 1; }
+.edit-entry { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; flex: 1; padding: 4px 2px; text-align: left; color: inherit; background: none; border: 0; border-radius: 8px; }
+.entry-text { min-width: 0; flex: 1; }
+.edit-entry > svg { width: 15px; height: 15px; color: var(--purple-dark); }
+.edit-entry:hover:enabled, .edit-entry:active:enabled { background: #f6f3ff; }
+.edit-entry:focus-visible { outline-offset: -2px; }
 .activity-list strong { display: block; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .activity-list small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.25; font-size: 11px; overflow-wrap: anywhere; }
 .activity-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid #f0eef2; }
@@ -211,6 +215,32 @@ dialog:has(#facility-type) { width: min(600px, calc(100% - 28px)); max-height: c
 dialog .facility-setting-help { margin: 0 0 11px; font-size: 12px; }
 @media (max-width: 480px) { .facility-identity { grid-template-columns: 1fr; } }
 dialog::backdrop { background: #2119316b; }
+dialog:has(#entry-editor) { width: min(490px, calc(100% - 20px)); max-height: calc(100dvh - 24px); padding: 16px 14px 0; }
+#entry-editor h3 { margin: 10px 0 5px; font-size: 13px; }
+#entry-editor .step-title { margin: 0; }
+#entry-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+#entry-editor .field { margin: 9px 0 0; }
+#entry-editor select, #entry-editor input[type=date] { min-height: 44px; min-width: 0; font-size: 16px; }
+#entry-editor details { margin-top: 12px; border-top: 1px solid var(--border); }
+#entry-editor summary { padding: 10px 0; cursor: pointer; font-size: 13px; color: var(--purple-dark); font-weight: 700; }
+#entry-editor summary small { display: block; color: var(--muted); overflow-wrap: anywhere; font-size: 12px; font-weight: 400; }
+#entry-editor + .dialog-actions { position: sticky; bottom: 0; margin: 0 -2px; padding: 10px 2px 12px; border-top: 1px solid var(--border); background: #fff; }
+#entry-editor + .dialog-actions button { min-height: 44px; }
+.edit-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.edit-options.edit-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.edit-options label { position: relative; display: flex; cursor: pointer; }
+.edit-options input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: 0; opacity: 0; }
+.edit-options label > span { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; padding: 6px; line-height: 1.25; font-size: 12px; font-weight: 650; text-align: center; overflow-wrap: anywhere; }
+.edit-options svg { width: 16px; height: 16px; }
+.edit-options input:checked + span { color: var(--purple-dark); background: #f3edff; border-color: #9f88d9; }
+.edit-options input:focus-visible + span { outline: 2px solid var(--purple); outline-offset: 1px; }
+.edit-options.edit-moments label > span { text-align: left; justify-content: start; }
+.edit-kind { margin-top: 12px; }
+.edit-kind input:checked + span, .edit-moments input:checked + span b { background: var(--purple); color: white; }
+@media (max-width: 420px) {
+  .edit-three label > span { flex-direction: column; gap: 3px; }
+  .edit-moments .moment-number { width: 19px; height: 21px; }
+}
 dialog h2 { font-size: 22px; line-height: 1.2; letter-spacing: -.04em; }
 dialog p { margin: 7px 0 13px; color: var(--muted); font-size: 14px; }
 dialog .field { margin-bottom: 10px; }
